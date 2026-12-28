@@ -1,437 +1,261 @@
 <div align="center">
-  <h1>
-    <picture>
-      <source srcset="https://github.com/user-attachments/assets/c18cd28c-220e-445d-9001-3f7a8f25ac51" type="image/avif" width="80%" />
-      <img src="https://github.com/Catrong/phi-plugin/assets/117198625/731e11cb-71d3-4575-8c0d-b9cedcd442d4" width="80%" />
-    </picture>
-  
-### 中文 | [English](./README_en.md)
-  </h1>
 
-[![Guild](https://img.shields.io/badge/频道-Hutao114Pgr939-9cf?style=flat-square&logo=GroupMe)](https://pd.qq.com/s/e3z86q6bw)
-[![Guild](https://img.shields.io/badge/频道-RkBwFBaRqa-9cf?style=flat-square&logo=Discord)](https://discord.gg/invite/RkBwFBaRqa)
-[![Bilibili](https://img.shields.io/badge/Bilibili-就是不会告诉你-A4CAFA?style=flat-square&logo=bilibili&logoColor=white&labelColor=ff69b4)](https://space.bilibili.com/403342249)
-[![Stars](https://img.shields.io/github/stars/Catrong/phi-plugin?style=flat-square&color=yellow&label=Star)](../../stargazers)
+# Phi-Plugin for AstrBot (`astrbot_plugin_phi`)
 
+[![AstrBot](https://img.shields.io/badge/AstrBot-Plugin-7c3aed?style=flat-square)](https://docs.astrbot.app/dev/star/plugin-new.html)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A518-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 ![version](https://img.shields.io/badge/插件版本-1.0.3-9cf?style=flat-square)
 ![version](https://img.shields.io/badge/Phigros-4.2.0-9cf?style=flat-square)
 ![version](https://img.shields.io/badge/PhigrosVer-163-9cf?style=flat-square)
-[![AstrBot](https://img.shields.io/badge/AstrBot-Plugin-7c3aed?style=flat-square)](https://docs.astrbot.app/dev/star/plugin-new.html)
-[![YunzaiBot](https://img.shields.io/badge/Yunzai-v3.0-9cf?style=flat-square&logo=dependabot)](../../yoimiya-kokomi/Yunzai-Bot)
-[![MiaoYunzai](https://img.shields.io/badge/Miao--Yunzai-v3.0-9cf?style=flat-square&logo=dependabot)](../../yoimiya-kokomi/Miao-Yunzai)
-[![TrssYunzai](https://img.shields.io/badge/TRSS--Yunzai-v3.0-9cf?style=flat-square&logo=dependabot)](../../TimeRainStarSky/Yunzai)
+[![Upstream](https://img.shields.io/badge/Upstream-Catrong%2Fphi--plugin-blue?style=flat-square&logo=github)](https://github.com/Catrong/phi-plugin)
+
+**适用于 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 的 Phigros 全功能查分、曲库查询与猜歌娱乐插件**
+
+基于 [`Catrong/phi-plugin`](https://github.com/Catrong/phi-plugin) 重构适配 AstrBot 平台
+
 </div>
 
-### 介绍
+---
 
-`phi-plugin` 为查询Phigros信息的插件，包括b30、score、userinfo以及更多Phigros相关功能，有相关的建议和问题可以在[Issues](../../issues)中提出，欢迎[PR](../../pulls)。
+## 简介
 
-具体功能可在安装插件后 通过 `/phihelp` 查看详细指令
+`phi-plugin-astr`（插件 ID：`astrbot_plugin_phi`）将完整的 `phi-plugin` 核心业务能力移植到了 **AstrBot**。
+
+- **完整功能保留**：支持 TapTap 扫码 / `sessionToken` 绑定、B30/B19/P30/X30/FC30、单曲成绩、推分建议、谱面标签分析、历史成绩统计、章节/定数表/理论分表、曲目图鉴与检索、主题市场，以及猜曲绘、开字母、提示猜歌、弗一把、猜 RKS（单机/匹配）等全部小游戏。
+- **原生 AstrBot 规范**：根目录提供标准 `metadata.yaml`、`_conf_schema.json`、`main.py`（`Star` 子类）与 `requirements.txt`，支持 WebUI 可视化配置与插件市场/仓库链接直接安装。
+- **数据隔离持久化**：所有用户存档、YAML 配置、持久化 Redis 缓存、曲绘资源与备份文件均保存在 AstrBot 分配的插件数据目录（`StarTools.get_data_dir()`），插件更新或重装不会覆盖用户数据。
+- **多渲染后端支持**：自动适配 Python `playwright`、Node `puppeteer`、`@pixel.js/shotium` 以及 AstrBot 内置 `html_render` 兜底。
 
 ---
 
-### 安装
+## 运行原理与架构
 
-#### AstrBot 安装（推荐）
+为完整保留 `phi-plugin` 全部业务逻辑与 46 套 `art-template` 渲染模板，同时严格遵循 AstrBot 的 Python `Star` 插件模型，本插件采用 **Python Star + Node.js JSON-RPC 2.0 桥接** 架构：
 
-本仓库已按 [AstrBot 插件开发规范](https://docs.astrbot.app/dev/star/plugin-new.html) 完成重构，可直接作为 AstrBot 插件安装使用（保留完整 Phigros 查分、B30、谱面分析、曲目图鉴、主题市场及全部猜歌/猜 RKS 小游戏功能）。
+```text
+AstrBot (Python)
+ └─ main.py (PhiPlugin: Star)
+     └─ astrbot_phi/
+         ├─ bridge.py         # Node.js 子进程生命周期、自动安装依赖、双向 NDJSON JSON-RPC 2.0
+         ├─ config_bridge.py  # WebUI _conf_schema.json ↔ phi-plugin 配置双向同步
+         ├─ message_codec.py  # AstrMessageEvent / MessageChain 编解码与主动会话 UMO 记忆
+         └─ renderer.py       # Python Playwright 本地 HTML 截图与 AstrBot html_render 兜底
+              ⇅  stdio NDJSON JSON-RPC 2.0
+Node.js Sidecar
+ └─ astrbot_bridge.js
+     ├─ components/platform/astrbot.js       # PlatformAdapter 实现、消息分发、多轮上下文、后台任务
+     ├─ components/platform/astrbotRedis.js  # 基于数据目录原子落盘的持久化 Redis/ZSet
+     ├─ model/render/astrbotRenderer.js      # 模板编译与宿主截图桥接
+     └─ apps/ · lib/ · model/ · resources/   # phi-plugin 核心业务、存档解密与渲染模板
+```
 
-1. **前置环境**：宿主机或容器需具备 **Node.js ≥ 18**（建议 20/22+）。
-2. **在 AstrBot 中安装**：
-   - **方式 A（WebUI 一键安装）**：打开 AstrBot 管理面板 → **插件管理** → **安装插件** → 填入仓库地址 `https://github.com/Miraculy/phi-plugin-astr` 并安装。
-   - **方式 B（手动克隆）**：
+> 说明：本仓库仍保留了原 `phi-plugin` 的 `index.js` / `koishi.js` 入口与核心代码结构，便于后续跟进上游曲库与功能更新。
+
+---
+
+## 环境要求
+
+1. **AstrBot**（支持标准 `Star` 与 `StarTools.get_data_dir()` 的现代版本）。
+2. **Node.js ≥ 18**（建议 Node.js 20 / 22+；若选择 Node `puppeteer@^26.3.0`，需 Node.js ≥ 22.12.0）。
+   - 如果 AstrBot 运行在 Docker 容器中且镜像内未预装 Node.js，需要在容器或自定义镜像中安装 `nodejs` 与 `npm`（或配置宿主机挂载的 Node 路径到 `node_executable`）。
+3. **浏览器截图引擎（任选其一，用于生成 B30 / 图鉴 / 帮助等图片）**：
+   - **方案 A（推荐）：Python Playwright**
      ```bash
-     cd <AstrBot根目录>/data/plugins
-     git clone --depth=1 https://github.com/Miraculy/phi-plugin-astr.git
+     pip install playwright
+     playwright install chromium
      ```
-3. **自动依赖与数据持久化**：
-   - 插件首次启动时若检测到缺少 `node_modules`，会自动在后台运行 `pnpm` / `npm` 安装生产依赖（可在 WebUI 插件配置中设置 `npm_registry` 加速，或关闭 `auto_install_node_deps` 后手动安装）。
-   - 所有用户存档、配置文件、Redis 持久化缓存、备份和下载的曲绘统一保存在 AstrBot 的标准插件数据目录（`StarTools.get_data_dir()`），更新或重装插件不会丢失用户数据。
-4. **渲染引擎选择（WebUI `render_backend`）**：
-   - `auto`（默认推荐）：自动检测并使用已安装的 Node `puppeteer` / `@pixel.js/shotium` 或 Python `playwright`（并自动探测系统 Chromium/Chrome/Playwright 浏览器路径），若均不可用则回落至 AstrBot 内置 `html_render`。
-   - `playwright`：使用 Python `playwright` 在宿主侧完成本地 HTML 截图（推荐命令：`pip install playwright && playwright install chromium`）。
-   - `puppeteer` / `shotium`：在插件目录按需安装 `npm install puppeteer` 或 `npm install @pixel.js/shotium` 后切换。
-5. **AstrBot 管理与常用指令**：
-   - `/phi help` / `#phi help`：查看完整 Phigros 指令菜单（命令头可在 WebUI `cmdhead` 自定义）。
-   - `/phi downill`（管理员）：下载本地高清曲绘。
-   - `/phi_status`（管理员）：查看插件运行状态、Node.js 版本、实际渲染器、Chromium 路径与数据目录。
-   - `/phi_reload`（管理员）：热重载配置并重启 Node.js 运行时桥接。
-   - `/phi_install`（管理员）：手动安装或修复 Node.js 运行依赖。
+     （若宿主机已安装系统 Chrome / Chromium / Edge，可只安装 `pip install playwright`，插件会自动探测系统浏览器路径，或在 WebUI `chromium_path` 手动填写。）
+   - **方案 B：Node Puppeteer**
+     在插件目录执行 `npm install puppeteer`（并确保有可用 Chromium/Chrome）。
+   - **方案 C：Node Shotium**
+     在插件目录执行 `npm install @pixel.js/shotium`（无需额外安装 Chromium，需平台支持原生二进制包）。
+   - **方案 D：AstrBot 内置 `html_render` 兜底**
+     当未安装本地浏览器引擎时尝试回落至 AstrBot 的 `html_render`；但由于 `phi-plugin` 模板引用了大量本地字体与曲绘路径，复杂卡片仍强烈建议使用方案 A/B/C。
 
-#### Yunzai 安装
+---
 
-在Yunzai目录下运行
+## 安装步骤
 
-> 使用Github
+### 方式一：AstrBot WebUI 直接安装（推荐）
 
-```bash
-#安装插件本体
-git clone --depth=1 https://github.com/Catrong/phi-plugin.git ./plugins/phi-plugin/ 
-#进入插件目录
-cd ./plugins/phi-plugin/ 
-#安装插件所需依赖
-pnpm install -P
-```
+1. 打开 AstrBot WebUI 管理面板 → **插件管理** → **安装插件**。
+2. 输入本仓库地址：
+   ```text
+   https://github.com/Miraculy/phi-plugin-astr
+   ```
+3. 安装并启用插件。
 
-> 使用Gitee
+### 方式二：手动克隆到插件目录
 
 ```bash
-#安装插件本体
-git clone --depth=1 https://gitee.com/catrong/phi-plugin.git ./plugins/phi-plugin/
-#进入插件目录
-cd ./plugins/phi-plugin/
-#安装插件所需依赖
-pnpm install -P 
+cd <AstrBot根目录>/data/plugins
+git clone --depth=1 https://github.com/Miraculy/phi-plugin-astr.git
 ```
 
-> [!WARNING]
-> 请使用主人权限执行该指令以下载曲绘，否则部分曲绘将无法正常展示！（可以是标准输入或者其他平台）
-> 
->```
-> /phi downill
->```
+重启或重载 AstrBot 插件即可识别。
 
-> [!TIP]
-> 如果安装依赖时速度过慢，运行：
-> 
->```txt
-> pnpm config set registry https://registry.npmmirror.com
->```
+### 首次启动与曲绘下载
 
-渲染器 SDK 现为按需提供的可选依赖。默认 Puppeteer 通常直接使用 Yunzai 宿主安装的 `puppeteer`（需 26.3.0 及以上的 26.x 版本和 Node.js 22.12.0+）；若缺少该包或版本过旧，请在宿主根目录执行 `pnpm add puppeteer@^26.3.0`。选择 Shotium 时复用宿主服务，无需在本插件另装 Shotium SDK。
+1. **自动安装 Node.js 依赖**：首次启动时若插件目录缺少 `node_modules`，插件会在后台自动执行 `pnpm install --prod --frozen-lockfile --ignore-scripts`（无 `pnpm` 时回退 `npm install --omit=dev --ignore-scripts`），不会阻塞 AstrBot 启动。
+   - 国内网络可在 WebUI 插件配置中将 `npm_registry` 设为 `https://registry.npmmirror.com`，然后管理员发送 `/phi_install` 或重载插件。
+2. **检查运行状态**：管理员发送 `/phi_status` 查看 Node.js 版本、已加载模块数、实际使用的渲染后端、Chromium 路径与数据目录。
+3. **下载高清曲绘（强烈建议）**：管理员发送以下指令将曲绘仓库拉取到插件数据目录（`original_ill/`），否则部分曲绘需走在线源或显示缺失：
+   ```text
+   /phi downill
+   ```
 
-模板维护者可参考 [Shotium 文字适配规则](docs/pvis.md)：在 `.art` 开头声明 `pvis`，正文保留 `name="pvis"`，由渲染入口统一补上字号。
+---
 
-#### Koishi 安装
+## WebUI 配置说明
 
-<details>
+在 AstrBot WebUI 的插件配置页中可直接管理以下设置（定义见 [`_conf_schema.json`](./_conf_schema.json)）：
 
-<summary>安装步骤</summary>
+### 基础与运行配置
 
-在已有的 Koishi 4 项目根目录执行（需要 Node.js，克隆或更新时需要 Git）：
+| 配置项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `cmdhead` | `"phi"` | 指令头（不包含 `/` 或 `#`，支持正则，留空表示无需命令头） |
+| `render_backend` | `"auto"` | 渲染后端：`auto`（自动检测）/ `playwright` / `puppeteer` / `shotium` |
+| `node_executable` | `""` | 自定义 `node` 可执行文件路径，留空自动探测 PATH 与常见 NVM 目录 |
+| `auto_install_node_deps` | `true` | 缺少 `node_modules` 时首次启动自动安装 Node.js 生产依赖 |
+| `npm_registry` | `""` | 自定义 npm 镜像源（如 `https://registry.npmmirror.com`） |
+| `chromium_path` | `""` | 自定义 Chrome/Chromium 路径，留空自动探测 Playwright 缓存与系统浏览器 |
+| `allow_plain_prefix_in_private` | `true` | 私聊中允许省略 `/` 或 `#` 直接输入 `phi b30`、`phi help` |
+| `block_after_handled` | `true` | Phi-Plugin 命中并处理消息后调用 `event.stop_event()`，避免触发后续 LLM 回复 |
 
-```bash
-node ./external/phi-plugin/scripts/install-koishi.cjs
-```
+### 分组配置
 
-首次安装时，也可以从包含此脚本的插件版本中单独取得 `scripts/install-koishi.cjs`，在 Koishi 根目录运行 `node install-koishi.cjs`。脚本会自动克隆缺失的插件本体；已有本体默认直接复用，不会自动更新。
+- **`render_settings`（渲染与出图设置）**：`renderScale`、`randerQuality`、`timeout`、`waitingTimeout`、`renderQueueLimit`、`renderNum`、`B19MaxNum`、`listScoreMaxNum`、`WordB19Img`、`WordSuggImg` 等。
+- **`system_settings`（系统与 API 设置）**：`defaultGlobal`（默认国际服）、`onLinePhiIllUrl`、`githubProxy`、`downIllUrl`、`TapTapLoginQRcode`、`SimpleBindReply`、`MergeImageWithText`、`openPhiPluginApi`、`enableCustomThemeApi`、`enableScoreStatisticsApi`、`enableOnlineScoreApi`、`enableAliasSyncTask`、`mutiNickWaitTimeOut`、`otherinfo` 等。
+- **`game_settings`（小游戏设置）**：猜曲绘、开字母、提示猜歌、弗一把、猜 RKS 的全部冷却、难度、超时与提示参数。
+- **`api_credentials`（API 内部凭据）**：`apiBotClientId`、`apiBotClientSecret`、`apiBotSecretVersion`（开启联合查分 API 后由系统自动签发并写回配置）。
 
-脚本会生成独立的 `koishi-plugin-phi-plugin` 包装包、安装依赖，并在 `koishi.yml` 登记插件，让 WebUI 能识别插件并显示配置表单。**不会修改本体 `phi-plugin/package.json`**，但会修改 Koishi 宿主的 `package.json` 和锁文件。已有插件配置、凭据、禁用状态及 Puppeteer 设置会保留；旧的相对路径入口会迁移为标准插件名。
+---
 
-```bash
-# 预览安装计划，不修改文件
-node ./external/phi-plugin/scripts/install-koishi.cjs --dry-run
-# 从其他目录执行时指定 Koishi 根目录
-node /path/to/install-koishi.cjs --root /path/to/koishi-app
-# 更新本体并重新安装（仅允许干净 Git 工作区，快进更新）
-node ./external/phi-plugin/scripts/install-koishi.cjs --update
-# 只安装 Shotium 后端，首次安装也可使用此参数
-node ./external/phi-plugin/scripts/install-koishi.cjs --renderer shotium
-# 准备两种后端，自动跟随宿主使用 Shotium，否则使用 Puppeteer
-node ./external/phi-plugin/scripts/install-koishi.cjs --renderer auto
-# 准备并切换到 Koishi Puppeteer 服务
-node ./external/phi-plugin/scripts/install-koishi.cjs --renderer puppeteer
-```
+## 常用指令
 
-包管理器优先按宿主唯一的锁文件识别，也可用 `--manager npm`、`--manager yarn` 或 `--manager pnpm` 指定。Yarn 需要 2+ 且使用 `nodeLinker: node-modules`。pnpm 的本地链接不安装本体公共依赖，安装器会先用随 Node.js 提供的 npm 7+ 补齐本体公共运行依赖，跳过渲染器 peers、安装脚本和 npm 锁文件；宿主继续使用 pnpm，本体 `package.json` 和原锁文件均不修改。非默认 YAML 配置可用 `--config 文件路径` 指定。
+以下示例基于默认命令头 `cmdhead = "phi"`；`/` 与 `#` 均可触发，私聊开启 `allow_plain_prefix_in_private` 后也可省略前缀直接发送 `phi ...`。
 
-安装前会将待修改的已有宿主文件和包装文件备份至宿主 `.phi-plugin-install-backups/`。安装失败时可据此恢复；脚本不会自动回滚已安装的依赖，也不会自动重启 Koishi。安装成功后请重启 Koishi 并刷新 WebUI。
+### AstrBot 插件管理指令（仅管理员）
 
-请在控制台启用一个 `database` 服务。`--renderer` 省略时保留已有 phi-plugin 实例的 `renderer`，首次安装默认 `puppeteer`。选择 `shotium` 只安装 `@pixel.js/shotium` SDK，使用本插件管理的原生渲染器，无需 Puppeteer 服务或 Chrome。SDK 需要 Node.js 18+，由包管理器按系统与架构安装原生包，请保留 optionalDependencies。
-
-选择 `puppeteer` 会按需补齐 Puppeteer SDK、Koishi Puppeteer 服务依赖与配置；选择 `auto` 会准备两种后端，并补齐 Puppeteer 作为未检测到宿主 Shotium 时的后备。两者均需 Node.js 22.12.0+，保留已有服务、浏览器路径和禁用状态。安装器不会覆盖宿主已有的 Puppeteer 版本，请用宿主的包管理器手动升级至 `puppeteer@^26.3.0`。安装过程跳过浏览器下载，请通过 Koishi Puppeteer 服务配置可用的 Chrome / Chromium 路径。Shotium 为可选 SDK，Puppeteer 服务为可选注入，未安装或启用所选后端时会明确提示缺少依赖。
-
-以后在 Koishi 设置的“渲染设置”中选择渲染器，也可修改 `koishi.yml` 对应 phi-plugin 实例的 `renderer`。保存后原位切换渲染器及并发、超时、质量设置，无需重载插件或重启宿主；旧请求继续完成，后续请求使用新后端。缺少所选服务或 SDK 时拒绝此次切换并保留当前后端。切换到尚未安装的后端前，可重新执行安装器选择该后端；安装器会保留之前已安装的另一后端，方便后续切换。
-
-若原先使用独立版本的同名`koishi-plugin-phi-plugin`插件，请先迁移，脚本不会覆盖它。
-
-#### Koishi 指令管理
-
-Koishi 加载插件后还会每分钟执行“phi-Bot状态与正式别名同步”：上报 Bot 状态并处理 API 下发事项；正式别名距上次成功同步满 6 小时才重新下载。任务遵循 API 总开关和版本检查，不重叠执行，插件卸载或重载时自动清理旧定时器。启动时的首次同步仍由原有 API 初始化流程负责。
-
-插件通过 Koishi 的 `ctx.command()` 注册功能，可在指令管理中查看、调整权限或设置别名。常用功能直接注册在命令头下，例如 `/p help`、`/p b30`、`/p score`（管理标识为 `p.help`、`p.b30`、`p.score`）；不常用功能按分类展开，例如 `/p songs alias`、`/p account unbind`。修改命令头时旧注册随重载清理；原来绑定旧指令标识的权限和别名设置需按新标识调整。游戏答题和会话确认仍作为普通消息处理。
-
-Koishi 端的主人判定沿用 Koishi 的权限等级：等级 ≥ 4（控制台里的管理员）视为主人，其余一律为 `false`；Yunzai 端继续使用框架提供的 `isMaster`。`repu`、`gx`、`backup`、`tkls`、`botclaimlink`、`myset` 等主人功能按该标记放行或拒绝。指令注册本身使用最低等级（`authority: 1`，所有人都能触发），需要更细的限制可在控制台的指令管理中为具体指令叠加权限。群组管理员判定（`e.isAdmin`、`e.member`）暂未在 Koishi 端映射，相关功能在 Koishi 端仍按无权限处理。
-
-顶层常用入口为 `help`、`b30`、`bind`、`update`、`score`、`suggest`、`info`、`song`、`sign`。其他功能放入成绩 `scores`、账号 `account`、曲目 `songs`、帮助 `guides`、API `api`、别名提案 `proposals`、Bot `bot`、谱面 `charts`、游戏 `games`、管理 `admin`、市场 `market`、日常 `daily`、排行 `ranking`、设置 `settings`、更新 `maintenance`、用户 `user` 分类。当前共 9 个常用入口和 16 个分类。默认不向 Discord 下发任何斜线指令，打开总开关并按需勾选后，这些入口与分类才会出现在 Discord 菜单中。命令头为空时省略根分组，例如 `/b30`、`/songs alias`。
-
-Koishi 设置中的“Koishi 快捷指令”由一个 Discord 指令总开关和一组树形勾选项组成，两者初始都未启用/未勾选，因此新装或未配置的插件不会向 Discord 注册任何斜线指令，只保留原聊天调用。打开总开关后：勾选分组即添加该分类菜单，展开后勾选子命令即将其添加到顶层快捷指令。父子独立勾选，不自动联动。单独勾选的功能不再在分类中重复显示，空分类自动省略；未选功能仍保留原聊天调用和权限检查，清空所有勾选可关闭快捷菜单。保存后由 Koishi 重载插件并自动同步。指令与非空分类合计最多 25 个顶层入口，超限只记录日志警告、注册照常完成。调整顶层/分类位置会改变管理标识，原权限与别名配置需按新标识调整。总开关与树形设置仅提供给 Koishi，不出现在 Guoba 设置中；已有两组配置会继续读取，首次编辑树形选择后使用新配置。
-
-正则命令头仍用于匹配聊天内容。对于 `phi|pg`、`(?:phi|pg)` 这类命令头，使用首个字面量分支 `phi` 作为管理分组；无法提取字面量的复杂正则使用 `phi-plugin` 分组，不将正则符号作为指令名。
-
-注册命名冲突时，整棵指令树按“空头 → p → phi → phigros → phi-plugin”回退；用户显式设置的非空命令头优先尝试。空头模式只要有一个顶层名称被已有指令或别名占用，就为整棵树选择下一个可用根分组。例如已有系统 `help` 时使用 `/p help`、`/p b30`，不向系统帮助添加子命令。所有候选均占用时明确报错，可设置其他命令头。聊天匹配规则不随注册回退改变；系统 `/help` 优先，Phi 帮助可通过 `#help`（宿主未占用该写法时）或 `/p help` 调用。实际名称可在日志和指令管理中查看。
-
-插件只把指令注册到 Koishi：斜线指令树由 Koishi 的指令管理器按 `slash` 标记生成，上传则交给平台适配器统一管理。Koishi 在启动就绪与机器人上线时自行提交，插件在注册、改命令头或换勾选后也只调用同一入口，不再自行计算快照、去重、重试或清空。重复请求、限流退避与远端清理由适配器负责（Discord 适配器须启用其自身的斜线指令开关，否则适配器会直接忽略提交）；离线机器人由 Koishi 在其上线时同步。总开关关闭或没有任何勾选时指令树为空，插件不会主动清空 Discord 上已上传的菜单，需要时可关闭适配器的斜线指令或手动清理。
-
-注册前仍会校验 Discord 的名称与层级约定：每层名称 1–32 字符、合法小写名称、最多三级，非法名称会明确报错并中止注册。每层 25 个子项与全局 100 个根指令的约定降级为日志警告，超限不再阻止注册，真正的约束由适配器与 Discord 在提交时给出。Discord 中 `/p help`、`/p b30` 可直接执行，无需重复输入完整指令；曲名等参数填入可选的 `args` 字段，例如 `/p score args:曲名`，具体格式由业务功能校验。
-
-聊天中继续使用原有写法，命令头 `cmdhead` 可以自定义、使用正则或留空：
-
-| cmdhead | 示例 |
+| 指令 | 说明 |
 | --- | --- |
-| `phi` | `/phihelp`、`#phi help`、`/phi b30` |
-| `pg` | `/pghelp`、`/pg b30` |
-| 空字符串 | `/help`、`/b30` |
-| `phi\|pg` | `/phihelp`、`/pghelp` |
+| `/phi_status` | 查看插件运行状态、版本、Node.js 环境、渲染后端、Chromium 路径与数据目录 |
+| `/phi_reload` | 热重载配置并重启 Node.js 运行时桥接 |
+| `/phi_install` | 手动安装或修复 Node.js 生产依赖并启动插件 |
 
-Koishi 的全局前缀与 `cmdhead` 分别生效。例如 Koishi 前缀为 `!`、`cmdhead` 为空时，可发送 `!b30`；全局前缀也为空时可直接发送 `b30`。原有 `/`、`#` 写法仍兼容。保存命令头设置后由 Koishi 重载插件并重新匹配指令。
+### 账号绑定与查分
 
-管理标识和 Koishi 别名也可直接调用，例如 `pg.b30`、`pg.score 曲名`；兼容在参数中传入完整原始指令。复杂正则命令头无法还原为字面量时，可通过 `args` 传入完整原始指令。所有调用都会经过 Koishi 的命令权限检查；原有业务权限检查仍保留。
+| 指令 | 说明 |
+| --- | --- |
+| `/phi help` | 生成并查看完整 Phigros 指令帮助图 |
+| `/phi tkhelp` | 查看 `sessionToken` 获取与绑定说明 |
+| `/phi bind <sessionToken\|qrcode>` | 绑定 Phigros 云存档（支持国服/国际服，如 `cnbind` / `gbbind`） |
+| `/phi unbind` | 清除本地保存的凭据、存档与历史记录（需二次确认） |
+| `/phi update` | 更新云存档并查看本次分数变化 |
+| `/phi b30` / `/phi pgr` / `/phi rks` | 生成 B30 成绩图（支持 `/phi b<N>`、`/phi p30`、`/phi x30`、`/phi fc30`、`杠phi ab30`） |
+| `/phi analysis` | B30 谱面标签实力分析（需开启查分统计 API） |
+| `/phi score <曲名>` | 查询单曲成绩与推分建议 |
+| `/phi suggest` | 查询可使 RKS +0.01 的推分建议 |
+| `/phi info` | 查询个人统计信息 |
+| `/phi lvsco <定数> [难度]` / `/phi list ...` | 按定数/ACC/评级区间筛选统计成绩 |
+| `/phi chap <章节\|help>` | 查询章节成绩 |
+| `/phi ahv <定数> [-v 版本]` / `/phi 理论分表 [-v 版本]` | 查询定数成绩表 / 指定版本理论 RKS 分表 |
+| `/phi hisb30` / `/phi lmtacc <ACC>` / `/phi 越30` | 历史 B30 变化 / 限制 ACC 算分 / 越级分表 |
+| `/phi best <N>` | 文字版 B(N) 成绩 |
+| `/phi ranklist [名次]` / `/phi rankfind <rks>` | 本地 RKS 排行榜与排名查询 |
 
-#### Koishi 设置页更新按钮
+### 曲库图鉴、主题与娱乐
 
-插件启用并加载控制台扩展后，设置表单顶部提供“更新插件”和“更新曲绘库”两行按钮，点击即可执行，无需保存设置。仅控制台权限等级 4 及以上用户可以执行；页面显示更新进度和结果，并阻止重复启动。
+| 指令 | 说明 |
+| --- | --- |
+| `/phi song <曲名>` / `/phi chart <曲名> [难度]` / `/phi ill <曲名>` | 曲目图鉴、谱面详情与曲绘查询 |
+| `/phi search <条件>` / `/phi table <定数>` / `/phi difHis` | 按 BPM/定数/物量检索曲库、查询定数表与历史定数 |
+| `/phi rand [定数] [难度]` / `/phi randclg [课题值]` | 随机抽曲 / 随机课题 |
+| `/phi alias <曲名>` / `/phi tag` / `/phi settag` / `/phi cmt` | 别名、谱面标签与曲目评论 |
+| `/phi market` / `/phi theme [编号]` / `/phi myset` | 主题市场浏览、切换绘图主题与个人设置 |
+| `/phi sign` / `/phi task` / `/phi retask` / `/phi jrrp` / `/phi data` | 签到、任务、今日人品与 Data 查询 |
 
-已有仓库执行 `git pull --ff-only`，保留当前分支和远程配置；有未提交修改或无法快进时停止，不强制覆盖。曲绘库尚未下载时，按已保存的 `downIllUrl` 和 `githubProxy` 克隆。插件更新完成后请重载插件，若依赖发生变化则重新运行安装脚本。按钮不会自动重启 Koishi；接入此控制台扩展无需改动本体 `package.json`。
+### 群聊互动小游戏
 
-</details>
+| 指令 | 说明 |
+| --- | --- |
+| `/phi guess [-l 0-3]` | 猜曲绘（直接发送曲名作答，`/phi ans` 公布答案） |
+| `/phi ltr` | 开字母猜曲（`/开 <字母>` 翻开字母，`/第n个 <曲名>` 作答，`/phi ans` 结束） |
+| `/phi tipgame` | 提示猜曲（`/phi tip` 获取下一条提示，直接发送曲名作答） |
+| `/phi 弗一把 [难度] [定数]` / `/phi fib` | 弗一把属性对比猜歌（直接发送曲名作答） |
+| `/phi grks` / `/phi grks match` | 猜 RKS 单机与跨群匹配（`/phi grks <数值>` 猜测，`/phi grks lb` 排行榜） |
 
+### Phigros 管理员指令（对应 AstrBot 管理员权限）
 
----
+| 指令 | 说明 |
+| --- | --- |
+| `/phi downill` / `/phi 下载曲绘` | 克隆或更新高清曲绘库到数据目录 |
+| `/phi set<配置项><值>` | 聊天内修改 `phi-plugin` 配置（自动同步写回 AstrBot 配置） |
+| `/phi ban <功能>` / `/phi unban <功能>` | 按群禁用或恢复指定功能模块（支持 `all`、`help`、`bind`、`b19`、`song`、`guessgame`、`ltrgame` 等） |
+| `/phi backup [back]` / `/phi restore` | 备份或从插件数据目录的 `backup/` 还原用户存档 |
+| `/phi setnick <原名>---><别名>` / `/phi delnick <别名>` | 添加或删除本地曲目别名 |
+| `/phi repu` | 重启渲染器实例 |
+| `/phi 获取Bot认领链接` / `/phi 重置API Bot身份` | 联合查分 API Bot 认领与身份管理（建议私聊使用） |
 
-#### Todo
-
-* [ ] 优化界面设计
-
-* [ ] 加入收集品、头像等的图鉴
-
-* [ ] 点phi的歌
-
-* [ ] 优化扫码获取sessionToken
-
-* [ ] 指令修改部分设置
-
-* [ ] 曲目历史定数查询
-
-* [ ] 谱面标签
-
-* [ ] 适配TapTap国际版
-
-* [ ] ……
----
-
-### 功能
-
-以下#均可用/代替，命令头可自定义
-
-#### **以下为用户功能**
-
-| **命令头** | **指令名称** | **功能说明**
-| :-: | :- | :-
-| - |`#phi帮助` | 获取帮助
-| `#phi` | `(cn\|gb)?(bind\|绑定)xxx` | 绑定sessionToken，支持国服/国际服，默认为国服
-| `#phi` | `(unbind\|解绑)` | 仅清除当前 Bot 本地保存的 sessionToken、API ID、存档和历史，不修改 API 平台绑定
-| `#phi` | `clean` | 删除所有记录
-| `#phi` | `(update\|更新存档)` | 更新存档
-| `#phi` | `(rks\|pgr\|b30)` | 查询rks，会提供得出的b30结果
-| `#phi` | `x30` | 查询1Good b30
-| `#phi` | `fc30` | 查询Full Combo b30
-| - | `杠批比三零` | 同上
-| `#phi` | `info(1\|2)?` | 查询个人统计信息
-| `#phi` | `lmtacc [0-100]` | 计算限制最低 ACC 后的 RKS
-| `#phi` | `(lvsco(re)\|scolv) <定数范围> <难度>` | 获取区间成绩
-| `#phi` | `chap <章节名称\|help>` | 获取章节成绩
-| `#phi` | `ahv <定数>[-v 版本]` | 获取定数成绩表
-| `#phi` | `理论分表 [-v 版本]` | 查看指定版本的理论RKS分表（模拟数据，不依赖存档）
-| `#phi` | `list <-dif 定数范围> <-acc ACC范围> <EZ\|HD\|IN\|AT> <NEW\|C\|B\|A\|S\|V\|FC\|PHI>` | 获取区间每首曲目的成绩
-| `#phi` | `hisb30` | 根据历史记录计算B30变化情况
-| `#phi` | `best1(+)` | 查询文字版b30（或更多），最高b99
-| `#phi` | `(score\|单曲成绩)xxx  [-dif 难度] [-or acc\|score\|fc\|time] [-unrank]` | 获取单曲成绩及这首歌的推分建议，参数为对分数排行的参数，目前仅开启API后有效
-| `#phi` | `(suggest\|推分)` | 获取可以让RKS+0.01的曲目及其所需ACC
-| `#phi` | `(ranklist\|排行榜) [名次]` | 获取 RKS 排行榜
-| `#phi` | `rankfind <rks>` | 获取有多少人大于查询 RKS
-| `#phi` | `data` | 获取用户data数量
-| `#phi` | `(guess\|猜曲绘) [-l <0-3>]` | 猜曲绘，回答无特殊命令，直接回复，如果不是曲名就不会说话，如果是不正确的曲名会回复。#ans 结束
-| `#phi` | `(ltr\|开字母)` | 根据字母猜曲名，#出/#open... 开指定的字母，#第n个/#nX.xxx 进行回答，#ans 获取答案
-| `#phi` | `(tipgame\|提示猜曲)` | 根据提示猜曲名，#tip获得下一条提示，#ans 获取答案，回答直接回复
-| `#phi` | `(弗一把\|friberg\|fib\|fri) [难度=EZ\|HD\|IN\|AT] [定数下限，如 14.1 / 14.1+ / 连写 fib14.3，均表示该定数及以上]` | 弗一把猜歌，直接回复曲名猜测，每次猜测都会对比谱师（真实名录来源于 daogemm.github.io；双方都有真实名录时，多名谱师有一人重合即视为相近）、首次收录版本（含上线时间）、章节、是否独占、定数、BPM、物量与答案的异同，#ans 获取答案；定数与物量以指定难度的谱面为准，回答有个人与群聊冷却，参与人数越多可猜次数越多
-| `#phi` | `grks` / `#phi` |猜rks` | 猜 RKS 小游戏：从本地已绑定存档随机抽一个 B30 出题，猜错时由系统自动提示（第 N 条后公开位置，再给统计与课题完成度），`grks 15.25` 猜测，`grks ans` 公布答案；`grks match` 进入匹配池，按匹配场次差与正确率差配对，`grks hint B7`（等价 `grks hint 1 B7`）/ `grks hint 3 [histogram\|range]` / `grks hint 4` 向对手公开自己的成绩或统计（提示回合的每条消息本身就是提示者视角的 B30 图，未公开部分带遮罩并标出可用指令，提交提示后只回一条文字确认；成绩位置与单机一致，第 5 次提示后才公开），同回合结算，`grks cancel` 退出；`grks lb [单机\|匹配] [积分\|胜率\|准确率] [页码]` 查看排行榜（每局 10/提示条数 分；准确率榜展示平均所需提示数且需完成 10 局以上，胜率榜同样要求 10 场以上）
-| `#phi` | `(song\|曲) xxx` | 查询phigros中某一曲目的图鉴，支持设定别名
-| `#phi` | `chart <曲名> [难度=IN]` | 查询phigros中某一谱面的详细信息
-| `#phi` | `tag <曲名> [难度=IN] <标签>` | 查看谱面标签，标签可选项见回复说明，难度默认为IN
-| `#phi` | `settag <曲名> [难度=IN] <标签>` | 给谱面打标签，推荐先使用/tag查询标签列表，难度默认为IN
-| `#phi` | `(comment\|cmt\|评论\|评价) <曲名> [难度=IN](换行)<内容>` | 评论曲目，难度默认为IN
-| `#phi` | `recmt <评论ID>` | 查看并确认是否删评，仅发送者和主人权限，需要二次确认
-| `#phi` | `mycmt` | 查看自己的云端评论
-| `#phi` | `(table\|定数表) <定数>` | 查询phigros定数表
-| `#phi` | `(difHis\|历史定数)` | 查询曲目历史定数
-| `#phi` | `new` | 查询更新的曲目
-| `#phi` | `tips` | 随机tips
-| `#phi` | `jrrp` | 今日人品
-| `#phi` | `alias xxx` | 查询某一曲目的别名
-| `#phi` | `(rand\|随机) [定数] [难度]` | 根据条件随机曲目，条件支持难度、定数，难度可以多选，定数以-作为分隔
-| `#phi` | `randclg [课题总值] [难度] ([曲目定数范围])` | 随机课题 eg: /rand 40 (IN 13-15)
-| `#phi` | `(曲绘\|ill\|Ill) xxx` | 查询phigros中某一曲目的曲绘
-| `#phi` | `(search\|查询\|检索) <条件 值>` | 检索曲库中的曲目，支持BPM 定数 物量，条件 bpm dif cmb，值可以为区间，以 - 间隔
-| `#phi` | `(theme\|主题) [编号]` | 切换绘图主题，页面级样式按主题包配置生效
-| `#phi` | `(myset\|个人设置)` | 查看和修改用户设置，参数为设置项名称，值支持使用序号选择，建议先查看设置项列表
-| `#phi` | `sign/签到` | 签到获取Notes
-| `#phi` | `task/我的任务` | 查看自己的任务
-| `#phi` | `retask/刷新任务` | 刷新任务，需要花费20Notes
-| `#phi` | `(send\|送\|转) <目标> <数量>` | 送给目标Note，支持@或QQ号
-
-#### **以下为管理功能**
-
-| **命令头** | **指令名称** | **功能说明**
-| :-: | :- | :-
-| `#phi` | `backup (back)?` | 备份存档文件，+ back 发送该备份文件，自动保存在 /phi-plugin/backup/ 目录下
-| `#phi` | `restore` | 从备份中还原，不会丢失已有数据，需要将文件放在 /phi-plugin/backup/ 目录下
-| `#phi` | `(设置别名\|setnick) xxx ---> xxx` | 设置某一歌曲的别名，格式为 原名(或已有别名) ---> 别名（会自动过滤--->两边的空格）
-| `#phi` | `(删除别名\|delnick) xxx` | 删除某一歌曲的别名
-| - |`#phi(强制\|qz)?(更新\|gx)` | 更新本插件
-| `#phi` | `repu` | 重启puppeteer
-| - | `#下载曲绘\|down ill` | 下载曲绘到本地
-| `#phi` | `get <名次>` | 获取排行榜上某一名次的sessionToken
-| `#phi` | `del <sessionToken>` | 禁用某一sessionToken
-| `#phi` | `allow <sessionToken>` | 恢复某一sessionToken
-| `#phi` | `(set\|设置)<功能><值>` | 修改设置，建议先/phi set查看功能名称，没有空格
-| `#phi` | `ban <功能>` | 禁用某一类功能，参数详见 [功能参数说明](#phi-ban-%E5%8A%9F%E8%83%BD%E5%8F%82%E6%95%B0%E8%AF%B4%E6%98%8E)
-| `#phi` | `获取Bot认领链接` | **主人命令** 获取 15 分钟内有效的 Bot 平台认领链接，建议私聊发送
-| `#phi` | `重置API Bot身份` | **主人命令** 重新申请一套 API Bot 身份，仅用于凭据丢失、被撤销或主动更换身份
-
-<details open>  
-<summary>功能参数说明</summary>
-
-#### `#phi ban` 功能参数说明
-
-| **参数** | **功能** | **影响指令**
-| :- | :- | :-
-| 全部 | 全部功能 | 所有
-| help | 帮助功能 | /help /tkhelp /myset
-| bind | 绑定功能 | /bind /unbind
-| b19 | 图片查分功能 | /pgr /update /info /list /pb30 /p30 /lmtacc /score /lvsco /chap /suggest
-| wb19 | 文字查分功能 | /data /best
-| song | 图鉴功能 | /song /chart /ill /search /alias /rand /randclg /table /cmt /recmt /addtag /subtag /retag
-| ranklist | 排行榜功能，不会禁用用户排名 | /ranklist /godlist
-| fnc | 小功能 | /com /tips /new
-| tipgame | tip猜歌 | /tipgame
-| guessgame | 猜歌 | /guess
-| ltrgame | 猜字母 | /letter /ltr
-| fribgame | 弗一把 | /friberg /fib /fri
-| grksgame | 猜RKS | /grks /猜rks
-| sign | 娱乐功能 | /sign /send /task /retask /jrrp
-| setting | 系统设置 | /theme
-| dan | 段位认证相关 | /dan /danupdate
-</details>
-
-## API功能正式开启测试
-
-可在设置项手动设置打开与关闭，开启后，将自动同步用户在Phi-Plugin系列应用（网页、云崽，暂不含koishi）使用记录与历史成绩到API端，且部分功能需要开启API后才能使用
-
-| **命令头** | **功能名称** | **功能说明**
-| :-: | :- | :-
-| `#phi` | `(bind\|绑定) <userId>` | 开启查分API可用，绑定API账号
-| `#phi` | `setApiToken <token>` | 设置API Token
-| `#phi` | `tokenList` | 获取当前绑定的平台列表
-| `#phi` | `auth <api Token>` | 通过API Token 获取 sessionToken
-| `#phi` | `alias submit 曲目 \| 别名 \| 备注` | 私聊提交曲目别名提案 |
-| `#phi` | `alias mine` | 查询自己的别名提案 |
-| `#phi` | `alias appeal 提案ID \| 理由` | 私聊申请公开评审 |
-| `#phi` | `alias public` | 查询正在公开投票的提案 |
-| `#phi` | `alias vote 提案ID 赞成/反对` | 参与公开投票或改票 |
-| `#phi` | `alias unvote 提案ID` | 撤回公开投票 |
-| `#phi` | `clearApiData` | 永久注销 phi-api 账号并清除云端数据，需要 Phigros SSTK 权限及二次确认
-| `#phi` | `updateHistory` | 将BOT端的历史成绩更新到API端
-| `#phi` | `updateUserToken` | **主人命令** 上传当前BOT端的用户Token到API端
-
-#### Bot 平台认领（Bot 主人）
-
-认领用于把当前 phi-plugin 部署关联到已登录的网页账号，以便在网页控制台查看 Bot 状态、绑定统计和进行管理。Bot 在 API 注册成功后已经可以正常工作，未认领不会影响 Bot 激活或用户查分。
-
-认领步骤：
-
-1. 将 phi-plugin 更新到支持 Bot 平台认证的版本，并确认配置项 `openPhiPluginApi` 已开启。
-2. 启动或重启一次 Bot。插件缺少 API Bot 身份时会自动向 API 注册，并将凭据写入本地配置；请勿公开或手工发送 `apiBotClientSecret`。
-3. Bot 主人在**私聊**中发送 `#phi 获取Bot认领链接`（也可使用 `#phi botClaimLink`）。
-4. 在 15 分钟内打开 Bot 返回的认领链接。若网页尚未登录，请先完成登录，随后继续原认领页面。
-5. 核对页面显示的 Bot 名称和 `clientId`，确认认领。完成后可在网页控制台的 Bot 管理页面查看和管理该 Bot。
-
-认领链接为一次性链接，过期或使用后需重新发送命令获取。在群聊中执行时，插件不会把链接发到群内，而会将链接输出到 Bot 控制台；建议改为私聊执行。
-
-`#phi 重置API Bot身份`（别名 `#phi resetApiBot`）会申请全新的 `clientId` 和 secret，并替换当前 Bot 身份。该命令不是正常认领步骤，只应在本地凭据丢失、身份被 API 撤销或确定要更换 Bot 身份时使用；重置后需要重新认领。为避免敏感信息泄露，在群聊中执行时，新的身份信息和认领链接只会输出到 Bot 控制台。
-
-#### 关于权限的详细说明：
-
-仅通过查分ID即可绑定与获取存档，首次使用`sessionToken`绑定时会将`API Token`设置为`sessionToken`，且用户绑定时若提供`sessionToken`，bot端本地会保存。
-
+> 完整指令列表与 API 专项指令可在安装后发送 `/phi help` 与 `/phi apihelp` 查看。
 
 ---
 
-### 支持我的创作
+## 数据持久化目录结构
 
-[<img src="https://github.com/user-attachments/assets/8c181f08-a2b6-4e67-8b61-bd2e4027a6a4" width="400" />](https://afdian.com/a/Feijiang_)  
+在 AstrBot 中运行插件时，所有运行期可变数据均由 `StarTools.get_data_dir()` 统一管理（通常位于 `<AstrBot>/data/plugin_data/astrbot_plugin_phi/`）：
 
-感谢您的支持，您的支持就是我创作的最大动力！
-
-#### 赞助者
-
-感谢以下赞助者对本项目的支持，鸣谢名单可能更新不及时，欢迎来QQ催我！
-
-<table>
-    <tr>
-        <td align="center" valign="top" width="35%" nowrap="nowrap"><a href="https://github.com/qilinX88"><img src="https://avatars.githubusercontent.com/u/92022485?v=4?s=100" style="border-radius: 50%" width="50px;" alt="Loser_X"/><br /><sub><b>@Loser_X</b></sub></a><br />🌸 20 🌸</td>
-        <td align="center" valign="top" width="35%" nowrap="nowrap"><a href="https://github.com/S-t-e-v-e-e"><img src="https://avatars.githubusercontent.com/u/117198625?v=4?s=100" style="border-radius: 50%" width="50px;" alt="史蒂夫"/><br /><sub><b>@Steve~ɘvɘɈƧ</b></sub><br />🌸 40 🌸</td>
-        <td align="center" valign="top" width="35%" nowrap="nowrap"><img src="https://pic1.afdiancdn.com/user/a743be34fb4e11ef81be52540025c377/avatar/a284c446cefded67dbbf0c14b9eda2a0_w1080_h1080_s115.jpeg?imageView2/1/w/240/h/240" style="border-radius: 50%" width="50px;" alt="溯洌RIPPLE"/><br /><sub><b>溯洌RIPPLE</b></sub><br/>🌸 35 🌸</td>
-        <td align="center" valign="top" width="35%" nowrap="nowrap"><img src="https://pic1.afdiancdn.com/default/avatar/avatar-purple.png?imageView2/1/" style="border-radius: 50%" width="50px;" alt="祈"/><br /><sub><b>祈</b></sub><br/>🌸 15 🌸</td>
-        <td align="center" valign="top" width="35%" nowrap="nowrap"><img src="https://pic1.afdiancdn.com/user/7f56847012a911f0853552540025c377/avatar/752eaae4cf8018a82719ea8f42569eae_w2000_h2000_s2699.png?imageView2/1/w/240/h/240" style="border-radius: 50%" width="50px;" alt="茗亿"/><br /><sub><b>茗亿</b></sub><br/>🌸 30 🌸</td>
-        <td align="center" valign="top" width="35%" nowrap="nowrap"><img src="https://pic1.afdiancdn.com/user/fbcb2b98204611eea8f152540025c377/avatar/d4e7f58683064153bfbedb99ad95c6d8_w855_h875_s117.jpeg?imageView2/1/w/240/h/240" style="border-radius: 50%" width="50px;" alt="..."/><br /><sub><b>...</b></sub><br/>🌸 50 🌸</td>
-        <td align="center" valign="top" width="35%" nowrap="nowrap"><img src="https://pic1.afdiancdn.com/user/4041ac584eb111f0b57952540025c377/avatar/04de899ed964c6cfe315d27ea56a1fea_w1080_h1080_s69.jpeg?imageView2/1/w/240/h/240" style="border-radius: 50%" width="50px;" alt="夏夏肃炎"/><br /><sub><b>夏夏肃炎</b></sub><br/>🌸 5 🌸</td>
-        <td align="center" valign="top" width="35%" nowrap="nowrap"><img src="https://pic1.afdiancdn.com/user/7737c9cca1f211ed896a5254001e7c00/avatar/7a320f384ead8f4fca4630efa31c0c3b_w705_h705_s346.jpeg?imageView2/1/w/240/h/240" style="border-radius: 50%" width="50px;" alt="Bluerosion"/><br /><sub><b>Bluerosion</b></sub><br/>🌸 52.0 🌸</td>
-        <td align="center" valign="top" width="35%" nowrap="nowrap"><img src="https://pic1.afdiancdn.com/user/00794630e24f11ebac7252540025c377/avatar/f67fff0ab78bcf86d81a7b12a55ba3ca_w374_h354_s148.png?imageView2/1/w/240/h/240" style="border-radius: 50%" width="50px;" alt="Bluerosion"/><br /><sub><b>铃</b></sub><br/>🌸 5 🌸</td>
-    </tr>
-</table>
+```text
+<StarTools.get_data_dir()>/
+├─ config/               # 运行期 YAML 配置（config.yaml / nickconfig.yaml / banGroup.yaml / otherinfo.yaml）
+├─ saveData/             # 本地用户存档数据
+├─ apiSaveData/          # 联合查分 API 存档缓存
+├─ pluginData/           # 用户娱乐数据（签到、Notes、主题偏好等）
+├─ otherData/            # 曲目评论、谱面标签等扩展数据
+├─ backup/               # /phi backup 与 /phi restore 使用的备份压缩包目录
+├─ original_ill/         # /phi downill 下载的高清曲绘仓库
+├─ temp/                 # 临时编译 HTML、渲染图片与发送缓存
+├─ redis_store.json      # 持久化 Redis/ZSet 缓存（排行榜、Token 映射等）
+└─ session_origins.json  # 平台会话 unified_msg_origin 映射（供主动通知与私聊推送）
+```
 
 ---
 
-### 部分功能预览
+## 常见问题与平台差异说明
 
-|**Best30效果图**<br><picture><source srcset="https://github.com/user-attachments/assets/22670da2-cd67-4da3-9589-e139f3db6d82" type="image/avif" width="80%" /><img src="https://github.com/user-attachments/assets/7faf1dba-2cd5-44d5-bc9d-d880fd2f2201" width="80%" /></picture><br>效果图来自[@Steve喵~](https://github.com/S-t-e-v-e-e) | **单曲成绩效果图**<br><picture><source srcset="https://github.com/user-attachments/assets/8a5adadb-3cdf-4371-b1d3-cc869f89a545" type="image/avif" width="40%" /><img src="https://github.com/user-attachments/assets/4594ef39-dacf-4079-9612-5090626f572b" width="40%"></picture><br>效果图来自[@Steve喵~](https://github.com/S-t-e-v-e-e)<br><br>**单曲成绩效果图（Legacy）**<br><picture><source srcset="https://github.com/user-attachments/assets/83296c38-2181-479f-ad26-dfb2e09bccf8" type="image/avif" width="40%" /><img src="https://github.com/Catrong/phi-plugin/assets/117198625/093e3d30-7f9e-48cb-9e12-bb9f0bb3b40c" width="40%"></picture><br>效果图来自[@Steve喵~](https://github.com/S-t-e-v-e-e)<br><br>**单曲图鉴效果图**<br><picture><source srcset="https://github.com/user-attachments/assets/e332c88d-ecd0-49e7-aa6b-310645f14a5a" type="image/avif" width="40%" /><img src="https://github.com/Catrong/phi-plugin/assets/117198625/c6eb9694-8f72-4d3f-85d9-5120375b047b" width="40%"></picture> |
-|:-------------------:|:------------------------:|
-|**范围成绩效果图**<br><picture><source srcset="https://github.com/user-attachments/assets/b1a4ff41-d26b-4ccc-942d-087797ff02b3" type="image/avif" /><img src="https://github.com/Catrong/phi-plugin/assets/117198625/411dff8e-ec93-4ebe-80ff-510105fd3f65"></picture><br>效果图来自[@东城Eastown](https://space.bilibili.com/171389567) <br><br>**个人信息效果图**<br><picture><source srcset="https://github.com/user-attachments/assets/1361b1e9-510f-4140-a87d-a74b2ee70337" type="image/avif" /><img src="https://github.com/user-attachments/assets/ed20abfa-5bb1-4215-8b2b-8c5171126432"></picture><br>效果图来自[@Steve喵~](https://github.com/S-t-e-v-e-e)|**个人信息效果图（Legacy）**<br><picture><source srcset="https://github.com/user-attachments/assets/c876119b-d98f-4751-85ba-675e6f2ba55f" type="image/avif" width="60%" /><img src="https://github.com/Catrong/phi-plugin/assets/117198625/9e536f1a-4cbe-41da-b2da-94d1bcd70488" width="60%"></picture><br>效果图来自[@东城Eastown](https://space.bilibili.com/171389567)|
-
----
-
-### 贡献者
-
-感谢以下贡献者对本项目做出的贡献
-
-<a href="https://github.com/Catrong/phi-plugin/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Catrong/phi-plugin" />
-</a>
-
-![Alt](https://repobeats.axiom.co/api/embed/3ba1307fae8ac160167cbb2556334fe324ce3065.svg "Repobeats analytics image")
-
-### Star History
-
-<a href="https://www.star-history.com/#Catrong/phi-plugin&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Catrong/phi-plugin&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Catrong/phi-plugin&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Catrong/phi-plugin&type=Date" />
- </picture>
-</a>
-
+1. **提示缺少 Node.js 或安装依赖失败**
+   - 确认运行 AstrBot 的环境已安装 Node.js ≥ 18（执行 `node -v` 验证）；如在 Docker 中，请使用含 Node.js 的镜像或在容器内安装 `nodejs`。
+   - 若网络拉取 npm 缓慢，在 WebUI 设置 `npm_registry` 为 `https://registry.npmmirror.com` 后发送 `/phi_install`。
+2. **发图提示“渲染失败”或缺少浏览器**
+   - 发送 `/phi_status` 检查 `实际渲染器`、`Python Playwright` 与 `Chromium 路径`。
+   - 推荐在 AstrBot 的 Python 环境中执行 `pip install playwright && playwright install chromium`，或安装系统 Chromium 并在配置中指定 `chromium_path`。
+3. **群聊指令与 AstrBot 唤醒前缀冲突**
+   - 插件同时兼容 AstrBot 剥离 `wake_prefix`（如默认 `/`）后的消息以及保留 `#`/`/` 前缀的原始消息；命中 Phi 指令且 `block_after_handled=true` 时会自动调用 `event.stop_event()`，不会触发大模型回复。
+   - 若开启了开字母/猜曲绘等游戏，仅当前进行中游戏的群聊会接收答题消息；未开局时的普通群聊不会受影响。
+4. **跨聊天平台能力差异**
+   - 消息自动撤回（如猜曲绘 `GuessTipRecall`）依赖底层适配器支持（如 OneBot/aiocqhttp 的 `delete_msg`），不支持撤回的平台会自动忽略。
+   - 主动私聊与跨群通知（如猜 RKS 匹配）依赖 `session_origins.json` 中记录过的 `unified_msg_origin` 或平台标准私聊路由。
 
 ---
 
-### 免责声明
+## 本地开发与测试
 
-1. 功能仅限内部交流与小范围使用，请勿将`Yunzai-Bot`及`phi-Plugin`用于任何以盈利为目的的场景.
-2. 图片与其他素材均来自于网络，仅供交流学习使用，如有侵权请联系，会立即删除.
-3. 云存档由 [7aGiven/PhigrosLibrary](https://github.com/7aGiven/PhigrosLibrary) 改写而来
-4. 谱面标签采用 B 站 UP 主 [空游呀](https://space.bilibili.com/39677917) 的分类方式，可前往 [空游的小站](https://kyou.net.cn/) 了解更多音游相关内容和分类资料。
-5. 谱师数据来源于 [DP-Tool](https://daogemm.github.io/)
+```bash
+# 安装 Node.js 开发与测试依赖
+pnpm install --frozen-lockfile --ignore-scripts
 
-###### 写的不好，轻喷……
+# 运行 AstrBot Node.js 平台适配单元测试
+node --test --test-force-exit tests/astrbotPlatform.test.js
 
-### 友情链接
+# 运行 Python 单元测试与 Python ↔ Node 真实端到端集成测试
+python3 -m unittest -v tests/test_astrbot_bridge.py
+```
 
-<table>
-    <tr>
-        <td align="center"> <a href="https://github.com/yhArcadia/Yunzai-Bot-plugins-index"><b>Yunzai-Bot 相关内容索引</b></a></td>
-        <td align="center"> <a href="https://github.com/yoimiya-kokomi/Yunzai-Bot"><b>Yunzai-Bot</b></a></td>
-        <td align="center"> <a href="https://github.com/yoimiya-kokomi/Miao-Yunzai"><b>Miao-Yunzai</b></a></td>
-        <td align="center"> <a href="https://github.com/TimeRainStarSky/Yunzai"><b>TRSS-Yunzai</b></a></td>
-        <td align="center"> <a href="https://daogemm.github.io/"><b>DP-Tool</b></a></td>
-    </tr>
-</table>
+---
+
+## 致谢与免责声明
+
+- 本项目基于 [**Catrong/phi-plugin**](https://github.com/Catrong/phi-plugin) 重构适配 [**AstrBot**](https://github.com/AstrBotDevs/AstrBot)，核心业务逻辑、模板与曲库数据版权归原项目及各位贡献者所有，遵循仓库内 [`LICENSE`](./LICENSE) 协议。
+- 云存档功能由 [7aGiven/PhigrosLibrary](https://github.com/7aGiven/PhigrosLibrary) 改写而来；谱师数据参考 [DP-Tool](https://daogemm.github.io/)；谱面标签分类参考 [空游的小站](https://kyou.net.cn/)。
+- 本插件为非官方开源工具，与南京鸽游网络有限公司及 Phigros 官方无任何授权、合作或运营关系，仅供学习与小范围交流使用，请勿用于任何商业盈利用途。
