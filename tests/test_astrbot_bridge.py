@@ -188,7 +188,7 @@ class TestAstrBotConfigAndCodec(unittest.TestCase):
 
         meta_text = (REPO_ROOT / "metadata.yaml").read_text(encoding="utf-8")
         self.assertIn("name: astrbot_plugin_phi", meta_text)
-        self.assertIn("repo: https://github.com/Miraculy/phi-plugin-astr", meta_text)
+        self.assertIn("repo: https://github.com/Miraculy/astrbot_plugin_phi", meta_text)
 
     def test_bidirectional_config_mapping(self) -> None:
         cfg = MockAstrBotConfig(

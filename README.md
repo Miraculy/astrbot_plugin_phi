@@ -19,7 +19,7 @@
 
 ## 简介
 
-`phi-plugin-astr`（插件 ID：`astrbot_plugin_phi`）将完整的 `phi-plugin` 核心业务能力移植到了 **AstrBot**。
+`astrbot_plugin_phi` 将完整的 `phi-plugin` 核心业务能力移植到了 **AstrBot**。
 
 - **完整功能保留**：支持 TapTap 扫码 / `sessionToken` 绑定、B30/B19/P30/X30/FC30、单曲成绩、推分建议、谱面标签分析、历史成绩统计、章节/定数表/理论分表、曲目图鉴与检索、主题市场，以及猜曲绘、开字母、提示猜歌、弗一把、猜 RKS（单机/匹配）等全部小游戏。
 - **原生 AstrBot 规范**：根目录提供标准 `metadata.yaml`、`_conf_schema.json`、`main.py`（`Star` 子类）与 `requirements.txt`，支持 WebUI 可视化配置与插件市场/仓库链接直接安装。
@@ -81,7 +81,7 @@ Node.js Sidecar
 1. 打开 AstrBot WebUI 管理面板 → **插件管理** → **安装插件**。
 2. 输入本仓库地址：
    ```text
-   https://github.com/Miraculy/phi-plugin-astr
+   https://github.com/Miraculy/astrbot_plugin_phi
    ```
 3. 安装并启用插件。
 
@@ -89,7 +89,7 @@ Node.js Sidecar
 
 ```bash
 cd <AstrBot根目录>/data/plugins
-git clone --depth=1 https://github.com/Miraculy/phi-plugin-astr.git
+git clone --depth=1 https://github.com/Miraculy/astrbot_plugin_phi.git
 ```
 
 重启或重载 AstrBot 插件即可识别。
