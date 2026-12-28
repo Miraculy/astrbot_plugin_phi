@@ -3,7 +3,8 @@ import YAML from 'yaml'
 import fs from 'node:fs'
 import YamlReader from './YamlReader.js'
 import fileWatcherRegistry from './FileWatcherRegistry.js'
-import { pluginRoot } from '../model/filesystem/path.js'
+import path from 'node:path'
+import { configPath, defaultPath, pluginRoot } from '../model/filesystem/path.js'
 import logger from './Logger.js'
 import platform from './platform/index.js'
 import { getHostSettings, writeHostSetting } from './settings/host.js'
@@ -24,14 +25,14 @@ class Config {
 
     /** 初始化配置 */
     initCfg() {
-        let path = `${Plugin_Path}/config/config/`
-        let pathDef = `${Plugin_Path}/config/default_config/`
-        const files = fs.readdirSync(pathDef).filter(file => file.endsWith('.yaml'))
+        fs.mkdirSync(configPath, { recursive: true })
+        const files = fs.readdirSync(defaultPath).filter(file => file.endsWith('.yaml'))
         for (let file of files) {
-            if (!fs.existsSync(`${path}${file}`)) {
-                fs.copyFileSync(`${pathDef}${file}`, `${path}${file}`)
+            const targetFile = path.join(configPath, file)
+            if (!fs.existsSync(targetFile)) {
+                fs.copyFileSync(path.join(defaultPath, file), targetFile)
             }
-            this.watch(`${path}${file}`, file.replace('.yaml', ''), 'config')
+            this.watch(targetFile, file.replace('.yaml', ''), 'config')
         }
     }
 
@@ -123,7 +124,7 @@ class Config {
      * @returns {Record<string, any>}
      */
     getYaml(type, name) {
-        let file = `${Plugin_Path}/config/${type}/${name}.yaml`
+        let file = path.join(type === 'config' ? configPath : defaultPath, `${name}.yaml`)
         let key = `${type}.${name}`
 
         if (this.config[key]) return this.config[key]
@@ -194,8 +195,8 @@ class Config {
      */
     modify(name, key, value, type = 'config') {
         if (name === 'config' && type === 'config' && writeHostSetting(key, value)) return
-        let path = `${Plugin_Path}/config/${type}/${name}.yaml`
-        new YamlReader(path).set(key, value)
+        let file = path.join(type === 'config' ? configPath : defaultPath, `${name}.yaml`)
+        new YamlReader(file).set(key, value)
         delete this.config[`${type}.${name}`]
     }
 
@@ -208,8 +209,8 @@ class Config {
      * @param {'config'|'default_config'} type 配置文件或默认
      */
     modifyarr(name, key, value, category = 'add', type = 'config') {
-        let path = `${Plugin_Path}/config/${type}/${name}.yaml`
-        let yaml = new YamlReader(path)
+        let file = path.join(type === 'config' ? configPath : defaultPath, `${name}.yaml`)
+        let yaml = new YamlReader(file)
         const keyPath = String(key)
         if (category == 'add') {
             yaml.addIn(keyPath, value)

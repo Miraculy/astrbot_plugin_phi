@@ -50,3 +50,9 @@ plugin-ill/
 .codegraph/
 .reasonix/
 .workbuddy-ai/
+
+# Python / AstrBot 缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/

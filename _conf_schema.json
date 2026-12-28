@@ -1,0 +1,546 @@
+{
+  "cmdhead": {
+    "description": "命令头（默认 phi）",
+    "type": "string",
+    "default": "phi",
+    "hint": "命令正则匹配开头，不包含 #/，例如设为 phi 后可使用 /phi b30 或 #phi help；支持正则表达式（留空表示无需命令头）",
+    "obvious_hint": true
+  },
+  "render_backend": {
+    "description": "图片渲染后端",
+    "type": "string",
+    "default": "auto",
+    "options": ["auto", "playwright", "puppeteer", "shotium"],
+    "labels": ["自动检测（推荐）", "Python Playwright（宿主渲染）", "Node Puppeteer（独立浏览器）", "Node Shotium（独立守护进程）"],
+    "hint": "auto 模式会优先复用已安装的 Puppeteer/Shotium 或回落到 Python Playwright / AstrBot 内置渲染",
+    "obvious_hint": true
+  },
+  "node_executable": {
+    "description": "Node.js 可执行文件路径",
+    "type": "string",
+    "default": "",
+    "hint": "留空自动在系统 PATH 与常见 NVM 目录中查找 node（建议 Node.js >= 18）"
+  },
+  "auto_install_node_deps": {
+    "description": "首次启动自动安装 Node.js 依赖",
+    "type": "bool",
+    "default": true,
+    "hint": "当插件目录缺少 node_modules 时自动执行 pnpm/npm 安装生产依赖，无需手动进入终端"
+  },
+  "npm_registry": {
+    "description": "自定义 npm 镜像源",
+    "type": "string",
+    "default": "",
+    "hint": "国内环境可填写 https://registry.npmmirror.com 以加速首次依赖安装，留空使用默认源"
+  },
+  "chromium_path": {
+    "description": "自定义 Chromium/Chrome 路径",
+    "type": "string",
+    "default": "",
+    "hint": "留空将自动探测 Playwright 浏览器、系统 Chromium/Chrome/Edge 路径"
+  },
+  "allow_plain_prefix_in_private": {
+    "description": "私聊允许省略命令前缀",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后在私聊中可直接发送 phi b30 或 phi help，无需输入 / 或 #"
+  },
+  "block_after_handled": {
+    "description": "命中 Phi 指令后阻断后续 LLM 回复",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后由 Phi-Plugin 处理完成的消息将调用 stop_event()，避免大模型重复回复"
+  },
+  "render_settings": {
+    "description": "渲染与出图设置",
+    "type": "object",
+    "hint": "图片精度、质量、并发数与各类榜单最大显示数量",
+    "default": {},
+    "items": {
+      "renderScale": {
+        "description": "渲染精度 (%)",
+        "type": "int",
+        "default": 100,
+        "hint": "可选范围 50~200，建议 100；过高会影响生成与发送速度"
+      },
+      "randerQuality": {
+        "description": "渲染质量 (%)",
+        "type": "int",
+        "default": 100,
+        "hint": "JPEG/WebP 压缩质量（1~100），保存后动态生效"
+      },
+      "timeout": {
+        "description": "渲染超时时间 (ms)",
+        "type": "int",
+        "default": 20000,
+        "hint": "单次渲染请求超时时间（1000~120000 ms）"
+      },
+      "waitingTimeout": {
+        "description": "等待队列超时时间 (ms)",
+        "type": "int",
+        "default": 10000,
+        "hint": "等待空闲渲染器的最大时长（1000~120000 ms）"
+      },
+      "renderQueueLimit": {
+        "description": "等待队列上限",
+        "type": "int",
+        "default": 32,
+        "hint": "最多排队的渲染请求数，0 表示不排队"
+      },
+      "renderNum": {
+        "description": "并行渲染数量",
+        "type": "int",
+        "default": 1,
+        "hint": "并发渲染槽位上限（1~10）"
+      },
+      "commentsAPage": {
+        "description": "每页评论条数",
+        "type": "int",
+        "default": 10,
+        "hint": "/song 每页评论最大渲染条数（1~20）"
+      },
+      "B19MaxNum": {
+        "description": "B19 最大限制",
+        "type": "int",
+        "default": 50,
+        "hint": "获取 B19/B30 图片成绩的最大数量（22~1000）"
+      },
+      "HistoryDayNum": {
+        "description": "历史成绩单日数量",
+        "type": "int",
+        "default": 10,
+        "hint": "/update 展现历史成绩的单日最大数量（至少为 2）"
+      },
+      "HistoryScoreDate": {
+        "description": "历史成绩展示天数",
+        "type": "int",
+        "default": 10,
+        "hint": "/update 展现历史成绩的最大天数（1~100）"
+      },
+      "HistoryScoreNum": {
+        "description": "历史成绩展示数量",
+        "type": "int",
+        "default": 50,
+        "hint": "/update 展现历史成绩的最大总数量（10~10000）"
+      },
+      "listScoreMaxNum": {
+        "description": "/list 最大数量",
+        "type": "int",
+        "default": 180,
+        "hint": "/list 最大渲染成绩数量，建议为 3 的倍数"
+      },
+      "WordB19Img": {
+        "description": "文字版 B19 曲绘图片",
+        "type": "bool",
+        "default": false,
+        "hint": "关闭可大幅提升文字版发送速度"
+      },
+      "WordSuggImg": {
+        "description": "Suggest 曲绘图片",
+        "type": "bool",
+        "default": false,
+        "hint": "关闭可大幅提升文字版推分建议发送速度"
+      }
+    }
+  },
+  "system_settings": {
+    "description": "系统与 API 设置",
+    "type": "object",
+    "hint": "曲绘来源、绑定选项、联合查分 API 与曲库设置",
+    "default": {},
+    "items": {
+      "defaultGlobal": {
+        "description": "默认使用国际服",
+        "type": "bool",
+        "default": false,
+        "hint": "开启后默认使用国际服查询，关闭则默认国服"
+      },
+      "onLinePhiIllUrl": {
+        "description": "在线曲绘来源",
+        "type": "string",
+        "default": "1",
+        "options": ["1", "2", "3", "4"],
+        "labels": ["GitHub raw", "Gitee raw", "弦塔资源站", "cnb.cool"],
+        "hint": "仅在未下载本地曲绘时生效，建议使用 /phi 下载曲绘 缓存到本地"
+      },
+      "githubProxy": {
+        "description": "GitHub 代理",
+        "type": "string",
+        "default": "https://gh-proxy.com",
+        "hint": "填 false 不使用代理，也可填写代理地址如 https://gh-proxy.com"
+      },
+      "downIllUrl": {
+        "description": "下载曲绘仓库地址",
+        "type": "string",
+        "default": "https://github.com/Catrong/phi-plugin-ill.git",
+        "hint": "执行下载曲绘指令时克隆的 Git 仓库地址"
+      },
+      "watchInfoPath": {
+        "description": "监听信息文件变化",
+        "type": "bool",
+        "default": false,
+        "hint": "按文件粒度热重载曲目信息；如遇系统 inotify 上限请保持关闭"
+      },
+      "allowComment": {
+        "description": "启用曲目评论",
+        "type": "bool",
+        "default": true
+      },
+      "allowChartTag": {
+        "description": "启用谱面标签",
+        "type": "bool",
+        "default": false
+      },
+      "autoPullPhiIll": {
+        "description": "更新插件时自动更新曲绘",
+        "type": "bool",
+        "default": false
+      },
+      "isGuild": {
+        "description": "频道模式",
+        "type": "bool",
+        "default": false,
+        "hint": "开启后文字版仅限私聊，关闭文字版图片并折叠长消息"
+      },
+      "TapTapLoginQRcode": {
+        "description": "TapTap 绑定发送二维码",
+        "type": "bool",
+        "default": true,
+        "hint": "开启仅发送二维码，关闭直接发送登录链接"
+      },
+      "SimpleBindReply": {
+        "description": "绑定精简回复",
+        "type": "bool",
+        "default": false,
+        "hint": "开启后减少绑定过程中的回复条数，适配官方机器人限频"
+      },
+      "MergeImageWithText": {
+        "description": "图文合并发送",
+        "type": "bool",
+        "default": false
+      },
+      "LetterMarkdown": {
+        "description": "快捷操作消息格式",
+        "type": "string",
+        "default": "markdown",
+        "options": ["off", "markdown", "button"],
+        "labels": ["关闭", "使用 Markdown", "使用按钮"]
+      },
+      "openPhiPluginApi": {
+        "description": "联合查分 API 总开关",
+        "type": "bool",
+        "default": true,
+        "hint": "关闭后自定义主题、查分统计和在线查分 API 均不可用"
+      },
+      "enableCustomThemeApi": {
+        "description": "自定义主题 API",
+        "type": "bool",
+        "default": true
+      },
+      "enableScoreStatisticsApi": {
+        "description": "查分数据统计 API",
+        "type": "bool",
+        "default": true
+      },
+      "enableOnlineScoreApi": {
+        "description": "在线查分 API",
+        "type": "bool",
+        "default": true
+      },
+      "enableAliasSyncTask": {
+        "description": "状态与正式别名同步定时任务",
+        "type": "bool",
+        "default": true
+      },
+      "aliasSyncTaskLog": {
+        "description": "打印同步任务常规日志",
+        "type": "bool",
+        "default": false
+      },
+      "mutiNickWaitTimeOut": {
+        "description": "多曲目序号回复等待时长 (s)",
+        "type": "int",
+        "default": 10
+      },
+      "otherinfo": {
+        "description": "曲库模式",
+        "type": "string",
+        "default": "0",
+        "options": ["0", "1", "2"],
+        "labels": ["原版曲库", "原版+自定义", "仅自定义"]
+      },
+      "themeMarketDownloadOrigin": {
+        "description": "主题下载允许来源",
+        "type": "string",
+        "default": "https://lyh.org.cn:18473",
+        "hint": "HTTPS origin，不含路径"
+      },
+      "chartPath": {
+        "description": "本机谱面文件路径",
+        "type": "string",
+        "default": ""
+      },
+      "debug": {
+        "description": "调试日志级别",
+        "type": "int",
+        "default": 0,
+        "hint": "0 为关闭调试日志"
+      }
+    }
+  },
+  "game_settings": {
+    "description": "小游戏设置（猜曲绘 / 开字母 / 提示猜歌 / 弗一把 / 猜RKS）",
+    "type": "object",
+    "default": {},
+    "items": {
+      "GuessTipCd": {
+        "description": "猜曲绘提示间隔 (s)",
+        "type": "int",
+        "default": 15
+      },
+      "GuessTipRecall": {
+        "description": "猜曲绘自动撤回上一条提示",
+        "type": "bool",
+        "default": false
+      },
+      "GuessTipDefaultLevel": {
+        "description": "猜曲绘默认干扰难度",
+        "type": "string",
+        "default": "-1",
+        "options": ["-1", "0", "1", "2", "3"],
+        "labels": ["随机", "0 · 无干扰", "1 · 单一干扰", "2 · 双重干扰", "3 · 高难干扰"]
+      },
+      "GuessTipChapter": {
+        "description": "猜曲绘包含章节提示",
+        "type": "bool",
+        "default": true
+      },
+      "GuessTipBpm": {
+        "description": "猜曲绘包含 BPM 提示",
+        "type": "bool",
+        "default": true
+      },
+      "GuessTipComposer": {
+        "description": "猜曲绘包含曲师提示",
+        "type": "bool",
+        "default": true
+      },
+      "GuessTipLength": {
+        "description": "猜曲绘包含时长提示",
+        "type": "bool",
+        "default": true
+      },
+      "GuessTipIllustrator": {
+        "description": "猜曲绘包含画师提示",
+        "type": "bool",
+        "default": true
+      },
+      "GuessTipChartDifficulty": {
+        "description": "猜曲绘包含谱面定数提示",
+        "type": "bool",
+        "default": true
+      },
+      "GuessTipChartCombo": {
+        "description": "猜曲绘包含谱面物量提示",
+        "type": "bool",
+        "default": true
+      },
+      "GuessTipChartCharter": {
+        "description": "猜曲绘包含谱师提示",
+        "type": "bool",
+        "default": true
+      },
+      "LetterNum": {
+        "description": "开字母条数",
+        "type": "int",
+        "default": 8
+      },
+      "LetterMessageMode": {
+        "description": "开字母消息格式",
+        "type": "string",
+        "default": "markdown",
+        "options": ["text", "markdown"],
+        "labels": ["仅文本", "Markdown"]
+      },
+      "LetterIllustration": {
+        "description": "开字母猜对发送曲绘",
+        "type": "string",
+        "default": "水印版",
+        "options": ["水印版", "原版", "不发送"],
+        "labels": ["水印版", "原版", "不发送"]
+      },
+      "LetterRevealCd": {
+        "description": "开字母翻开冷却 (s)",
+        "type": "int",
+        "default": 0
+      },
+      "LetterGuessCd": {
+        "description": "开字母回答冷却 (s)",
+        "type": "int",
+        "default": 0
+      },
+      "LetterTipCd": {
+        "description": "开字母提示冷却 (s)",
+        "type": "int",
+        "default": 0
+      },
+      "LetterTimeLength": {
+        "description": "开字母待机时长 (s)",
+        "type": "int",
+        "default": 300
+      },
+      "GuessTipsTipCD": {
+        "description": "提示猜歌提示冷却 (s)",
+        "type": "int",
+        "default": 5
+      },
+      "GuessTipsTipNum": {
+        "description": "提示猜歌提示条数",
+        "type": "int",
+        "default": 6
+      },
+      "GuessTipsTimeout": {
+        "description": "提示猜歌超时时长 (s)",
+        "type": "int",
+        "default": 600
+      },
+      "GuessTipsAnsTime": {
+        "description": "提示猜歌曲绘后公布答案延时 (s)",
+        "type": "int",
+        "default": 30
+      },
+      "FribGuessNumTable": {
+        "description": "弗一把参与人数次数表",
+        "type": "string",
+        "default": "8,9,10,12,14,17,20"
+      },
+      "FribTimeout": {
+        "description": "弗一把待机时长 (s)",
+        "type": "int",
+        "default": 600
+      },
+      "FribSelfGuessCd": {
+        "description": "弗一把个人回答冷却 (s)",
+        "type": "int",
+        "default": 3
+      },
+      "FribGroupGuessCd": {
+        "description": "弗一把群内回答冷却 (s)",
+        "type": "int",
+        "default": 0
+      },
+      "FribDefaultLevel": {
+        "description": "弗一把默认难度",
+        "type": "string",
+        "default": "IN",
+        "options": ["EZ", "HD", "IN", "AT"],
+        "labels": ["EZ", "HD", "IN", "AT"]
+      },
+      "FribNearVersion": {
+        "description": "弗一把版本相近范围",
+        "type": "int",
+        "default": 2
+      },
+      "FribNearDifficulty": {
+        "description": "弗一把定数相近范围",
+        "type": "float",
+        "default": 0.3
+      },
+      "FribNearBpm": {
+        "description": "弗一把 BPM 相近范围",
+        "type": "int",
+        "default": 20
+      },
+      "FribNearCombo": {
+        "description": "弗一把物量相近范围",
+        "type": "int",
+        "default": 200
+      },
+      "GrksTolerance": {
+        "description": "猜 RKS 猜中容差",
+        "type": "float",
+        "default": 0.1
+      },
+      "GrksMinRecord": {
+        "description": "猜 RKS 匹配最少成绩条数",
+        "type": "int",
+        "default": 27
+      },
+      "GrksMaxScore": {
+        "description": "猜 RKS 单局满分",
+        "type": "int",
+        "default": 10
+      },
+      "GrksPositionHintAt": {
+        "description": "猜 RKS 公开位置的提示序号",
+        "type": "int",
+        "default": 5
+      },
+      "GrksHintRevealNum": {
+        "description": "猜 RKS 每次公开成绩条数",
+        "type": "int",
+        "default": 2
+      },
+      "GrksTipCd": {
+        "description": "猜 RKS 提示冷却 (s)",
+        "type": "int",
+        "default": 3
+      },
+      "GrksSoloCd": {
+        "description": "猜 RKS 单机回答与提示冷却 (s)",
+        "type": "int",
+        "default": 5
+      },
+      "GrksTimeLength": {
+        "description": "猜 RKS 待机时长 (s)",
+        "type": "int",
+        "default": 600
+      },
+      "GrksWrongLimit": {
+        "description": "猜 RKS 猜错次数上限（0 不限制）",
+        "type": "int",
+        "default": 0
+      },
+      "GrksStatsHint": {
+        "description": "猜 RKS 统计提示默认形式",
+        "type": "string",
+        "default": "auto",
+        "options": ["auto", "histogram", "range"],
+        "labels": ["随机", "条形图", "上下界"]
+      },
+      "GrksPoolRefreshHours": {
+        "description": "猜 RKS 出题池刷新周期 (h)",
+        "type": "int",
+        "default": 6
+      },
+      "GrksMatchTurnTime": {
+        "description": "猜 RKS 匹配阶段时限 (s)",
+        "type": "int",
+        "default": 90
+      }
+    }
+  },
+  "api_credentials": {
+    "description": "API 内部凭据（通常由系统自动签发）",
+    "type": "object",
+    "default": {},
+    "items": {
+      "apiBotClientId": {
+        "description": "Bot 客户端 ID",
+        "type": "string",
+        "default": ""
+      },
+      "apiBotClientSecret": {
+        "description": "Bot 客户端密钥",
+        "type": "string",
+        "default": "",
+        "secret": true
+      },
+      "apiBotSecretVersion": {
+        "description": "Bot 密钥版本",
+        "type": "int",
+        "default": 0
+      }
+    }
+  }
+}

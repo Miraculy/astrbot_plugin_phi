@@ -4,6 +4,9 @@ import { fileURLToPath } from 'url'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
+const envPath = (/** @type {string} */ name, /** @type {string} */ fallback) =>
+    process.env[name] ? path.resolve(process.env[name]) : fallback
+
 /**宿主进程根目录 */
 export const _path = process.cwd()
 
@@ -12,7 +15,7 @@ export const pluginRoot = path.resolve(__dirname, '..', '..')
 /**插件名 */
 export const pluginName = path.basename(pluginRoot)
 /**插件临时文件目录 */
-export const tempPath = path.join(pluginRoot, 'temp')
+export const tempPath = envPath('PHI_TEMP_DIR', path.join(pluginRoot, 'temp'))
 /**插件资源目录 */
 export const pluginResources = path.join(pluginRoot, 'resources')
 
@@ -27,7 +30,7 @@ export const DlcInfoPath = path.join(pluginResources, 'info', 'DLC')
 export const oldInfoPath = path.join(pluginResources, 'info', 'oldInfo')
 
 /**数据路径 */
-export const dataPath = path.join(pluginRoot, 'data')
+export const dataPath = envPath('PHI_DATA_DIR', path.join(pluginRoot, 'data'))
 
 // export const userPath = `E:/bot/233/Miao-Yunzai/plugins/phi-plugin/data/`
 
@@ -44,7 +47,7 @@ export const apiSavePath = path.join(dataPath, 'apiSaveData')
 export const otherDataPath = path.join(dataPath, 'otherData')
 
 /**用户设置路径 */
-export const configPath = path.join(pluginRoot, 'config', 'config')
+export const configPath = envPath('PHI_CONFIG_DIR', path.join(pluginRoot, 'config', 'config'))
 
 /**默认设置路径 */
 export const defaultPath = path.join(pluginRoot, 'config', 'default_config')
@@ -56,10 +59,10 @@ export const imgPath = path.join(pluginResources, 'html', 'otherimg')
 export const ortherIllPath = path.join(pluginResources, 'otherill')
 
 /**原画资源 */
-export const originalIllPath = path.join(pluginResources, 'original_ill')
+export const originalIllPath = envPath('PHI_ORIGINAL_ILL_DIR', path.join(pluginResources, 'original_ill'))
 
 /**音频资源 */
 export const guessMicPath = path.join(pluginResources, 'splited_music')
 
 /**备份路径 */
-export const backupPath = path.join(pluginRoot, 'backup')
+export const backupPath = envPath('PHI_BACKUP_DIR', path.join(pluginRoot, 'backup'))

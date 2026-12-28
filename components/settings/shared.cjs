@@ -32,7 +32,9 @@ const fields = new Set(editable.map(item => item.key))
 
 // 读取时获取实际签发值，不把凭据快照固化为启动时的空默认值。
 function readGeneratedSettings() {
-    const file = path.join(__dirname, '../../config/config/config.yaml')
+    const file = process.env.PHI_CONFIG_DIR
+        ? path.join(path.resolve(process.env.PHI_CONFIG_DIR), 'config.yaml')
+        : path.join(__dirname, '../../config/config/config.yaml')
     const local = fs.existsSync(file) ? YAML.parse(fs.readFileSync(file, 'utf8')) : {}
     return Object.fromEntries(definitions.filter(item => item.generated)
         .map(item => [item.key, local?.[item.key] ?? defaults[item.key]]))

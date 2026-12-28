@@ -3,11 +3,12 @@ import platform from '../../components/platform/index.js'
 
 const require = createRequire(import.meta.url)
 
-/** @typedef {{renderer: 'puppeteer' | 'shotium', source?: 'host' | 'local'}} Backend */
+/** @typedef {{renderer: 'puppeteer' | 'shotium' | 'astrbot', source?: 'host' | 'local'}} Backend */
 /** @typedef {import('./puppeteer.js').PhiRenderer} Renderer */
 
 /** 只检查已选择后端的依赖，不加载另一套渲染器，也不启动引擎。 @param {Backend} backend */
 export function validateRendererDependencies(backend) {
+    if (backend.renderer === 'astrbot' && backend.source === 'host') return
     if (backend.renderer === 'shotium' && backend.source === 'host') return
     if (backend.renderer === 'puppeteer' && platform.name === 'koishi' && !platform.hasPuppeteerService?.()) {
         throw new Error('使用 Puppeteer 需要安装并启用 koishi-plugin-puppeteer 服务；也可切换为 Shotium。')
@@ -22,6 +23,7 @@ export function validateRendererDependencies(backend) {
 
 /** @param {Backend} backend */
 async function loadRenderer(backend) {
+    if (backend.renderer === 'astrbot') return (await import('./astrbotRenderer.js')).default
     if (backend.renderer === 'puppeteer') return (await import('./puppeteer.js')).default
     if (backend.source === 'host') return (await import('./shotium.js')).default
     return (await import('./koishiShotium.js')).default

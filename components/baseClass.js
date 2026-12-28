@@ -92,7 +92,7 @@ export default class phiPluginBase extends HostPlugin {
   }) {
     const taskList = normalizeTaskList(task)
     /** Yunzai 宿主只接受单个 task，这里取第一个；Koishi 适配层按数组注册全部任务 */
-    const hostTask = platform.name === 'koishi' ? taskList : taskList[0]
+    const hostTask = (platform.name === 'koishi' || platform.name === 'astrbot') ? taskList : taskList[0]
     super({
       name, dsc, handler, namespace, event, priority,
       task: hostTask,

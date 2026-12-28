@@ -48,7 +48,7 @@ export class PicModel {
         this.leased = new Set()
         /** @type {Map<import('./puppeteer.js').PhiRenderer, Promise<void>>} */
         this.retired = new Map()
-        /** @type {{renderer: 'puppeteer' | 'shotium', requested: 'puppeteer' | 'shotium' | 'auto', source: 'host' | 'local', count: number, timeout: number} | undefined} */
+        /** @type {{renderer: 'puppeteer' | 'shotium' | 'astrbot', requested: 'puppeteer' | 'shotium' | 'astrbot' | 'auto', source: 'host' | 'local', count: number, timeout: number} | undefined} */
         this.rendererSettings = undefined
         /** @type {unknown} */
         this.sessionOwner = undefined
@@ -94,19 +94,33 @@ export class PicModel {
         const defaults = Config.getdefSet('config')
         const values = { ...defaults, ...Config.getConfig('config'), ...patch }
         const selected = String(values.renderer || 'puppeteer').trim().toLowerCase()
-        if (!['puppeteer', 'shotium', 'auto'].includes(selected) && this.invalidRenderer !== selected) {
+        const validSelections = platform.name === 'astrbot'
+            ? ['puppeteer', 'shotium', 'astrbot', 'auto']
+            : ['puppeteer', 'shotium', 'auto']
+        if (!validSelections.includes(selected) && this.invalidRenderer !== selected) {
             logger.warn(`[Phi-Plugin] 无效的渲染器配置「${selected}」，使用 Puppeteer`)
         }
         this.invalidRenderer = selected
         const count = Number(values.renderNum)
         const timeout = Number(values.timeout)
-        const requested = /** @type {'puppeteer' | 'shotium' | 'auto'} */ (['shotium', 'auto'].includes(selected) ? selected : 'puppeteer')
-        const followsHost = requested === 'auto' && platform.getActiveRendererName?.() === 'shotium'
-        const renderer = requested === 'shotium' || followsHost ? 'shotium' : 'puppeteer'
+        const requested = /** @type {'puppeteer' | 'shotium' | 'astrbot' | 'auto'} */ (
+            validSelections.includes(selected) ? selected : 'puppeteer'
+        )
+        const hostActive = platform.getActiveRendererName?.()
+        const followsHostShotium = requested === 'auto' && hostActive === 'shotium'
+        const followsHostAstrBot = requested === 'auto' && hostActive === 'astrbot'
+        const renderer = requested === 'astrbot' || followsHostAstrBot
+            ? 'astrbot'
+            : (requested === 'shotium' || followsHostShotium ? 'shotium' : 'puppeteer')
         return {
-            renderer: /** @type {'puppeteer' | 'shotium'} */ (renderer),
+            renderer: /** @type {'puppeteer' | 'shotium' | 'astrbot'} */ (renderer),
             requested,
-            source: /** @type {'host' | 'local'} */ (renderer === 'shotium' && (followsHost || platform.name === 'yunzai') ? 'host' : 'local'),
+            source: /** @type {'host' | 'local'} */ (
+                renderer === 'astrbot'
+                    || (renderer === 'shotium' && ((followsHostShotium && platform.name !== 'astrbot') || platform.name === 'yunzai'))
+                    ? 'host'
+                    : 'local'
+            ),
             count: Number.isSafeInteger(count) && count >= 1 && count <= 10 ? count : defaults.renderNum,
             timeout: Number.isFinite(timeout) && timeout >= 0 ? timeout : defaults.timeout,
         }
@@ -119,7 +133,7 @@ export class PicModel {
         return settings
     }
 
-    /** @param {{renderer: 'puppeteer' | 'shotium', source?: 'host' | 'local', count: number, timeout: number}} settings */
+    /** @param {{renderer: 'puppeteer' | 'shotium' | 'astrbot', source?: 'host' | 'local', count: number, timeout: number}} settings */
     createRenderer(settings) {
         // 换回 Puppeteer 时使用新 profile，旧实例关闭期间也不会争用 profile 锁。
         return new LazyRenderer(settings, { puppeteerTimeout: settings.timeout }, `${this.poolId}-${this.rendererSequence++}`)
@@ -608,7 +622,9 @@ export class PicModel {
             let layoutPath = pluginResources.replace(/\\/g, '/') + `/html/common/layout/`
             let resPath = pluginResources.replace(/\\/g, '/') + `/`
 
-            Data.createDir(`data/html/${Plugin_Name}/${app}/${tpl}`, 'root')
+            if (platform.name !== 'astrbot') {
+                Data.createDir(`data/html/${Plugin_Name}/${app}/${tpl}`, 'root')
+            }
 
             /** 主题解析：自定义模板仅作用于 B19，页面样式与公共主题信息由 themeInfo 注入布局。 */
             let tplFile = path.join(pluginResources, 'html', app, `${tpl}.art`).replace(/\\/g, '/')
@@ -729,7 +745,7 @@ export class PicModel {
 }
 
 const rendererPool = new PicModel()
-// Koishi 先预检后端，再由 owner 会话开放渲染；初始化失败不能留下匿名活动池。
-export default platform.name === 'koishi'
+// Koishi / AstrBot 先预检后端，再由 owner 会话开放渲染；初始化失败不能留下匿名活动池。
+export default (platform.name === 'koishi' || platform.name === 'astrbot')
     ? Object.assign(rendererPool, { shuttingDown: true })
     : await rendererPool.init()

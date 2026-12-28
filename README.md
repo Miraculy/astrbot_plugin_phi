@@ -16,6 +16,7 @@
 ![version](https://img.shields.io/badge/插件版本-1.0.3-9cf?style=flat-square)
 ![version](https://img.shields.io/badge/Phigros-4.2.0-9cf?style=flat-square)
 ![version](https://img.shields.io/badge/PhigrosVer-163-9cf?style=flat-square)
+[![AstrBot](https://img.shields.io/badge/AstrBot-Plugin-7c3aed?style=flat-square)](https://docs.astrbot.app/dev/star/plugin-new.html)
 [![YunzaiBot](https://img.shields.io/badge/Yunzai-v3.0-9cf?style=flat-square&logo=dependabot)](../../yoimiya-kokomi/Yunzai-Bot)
 [![MiaoYunzai](https://img.shields.io/badge/Miao--Yunzai-v3.0-9cf?style=flat-square&logo=dependabot)](../../yoimiya-kokomi/Miao-Yunzai)
 [![TrssYunzai](https://img.shields.io/badge/TRSS--Yunzai-v3.0-9cf?style=flat-square&logo=dependabot)](../../TimeRainStarSky/Yunzai)
@@ -30,6 +31,32 @@
 ---
 
 ### 安装
+
+#### AstrBot 安装（推荐）
+
+本仓库已按 [AstrBot 插件开发规范](https://docs.astrbot.app/dev/star/plugin-new.html) 完成重构，可直接作为 AstrBot 插件安装使用（保留完整 Phigros 查分、B30、谱面分析、曲目图鉴、主题市场及全部猜歌/猜 RKS 小游戏功能）。
+
+1. **前置环境**：宿主机或容器需具备 **Node.js ≥ 18**（建议 20/22+）。
+2. **在 AstrBot 中安装**：
+   - **方式 A（WebUI 一键安装）**：打开 AstrBot 管理面板 → **插件管理** → **安装插件** → 填入仓库地址 `https://github.com/Miraculy/phi-plugin-astr` 并安装。
+   - **方式 B（手动克隆）**：
+     ```bash
+     cd <AstrBot根目录>/data/plugins
+     git clone --depth=1 https://github.com/Miraculy/phi-plugin-astr.git
+     ```
+3. **自动依赖与数据持久化**：
+   - 插件首次启动时若检测到缺少 `node_modules`，会自动在后台运行 `pnpm` / `npm` 安装生产依赖（可在 WebUI 插件配置中设置 `npm_registry` 加速，或关闭 `auto_install_node_deps` 后手动安装）。
+   - 所有用户存档、配置文件、Redis 持久化缓存、备份和下载的曲绘统一保存在 AstrBot 的标准插件数据目录（`StarTools.get_data_dir()`），更新或重装插件不会丢失用户数据。
+4. **渲染引擎选择（WebUI `render_backend`）**：
+   - `auto`（默认推荐）：自动检测并使用已安装的 Node `puppeteer` / `@pixel.js/shotium` 或 Python `playwright`（并自动探测系统 Chromium/Chrome/Playwright 浏览器路径），若均不可用则回落至 AstrBot 内置 `html_render`。
+   - `playwright`：使用 Python `playwright` 在宿主侧完成本地 HTML 截图（推荐命令：`pip install playwright && playwright install chromium`）。
+   - `puppeteer` / `shotium`：在插件目录按需安装 `npm install puppeteer` 或 `npm install @pixel.js/shotium` 后切换。
+5. **AstrBot 管理与常用指令**：
+   - `/phi help` / `#phi help`：查看完整 Phigros 指令菜单（命令头可在 WebUI `cmdhead` 自定义）。
+   - `/phi downill`（管理员）：下载本地高清曲绘。
+   - `/phi_status`（管理员）：查看插件运行状态、Node.js 版本、实际渲染器、Chromium 路径与数据目录。
+   - `/phi_reload`（管理员）：热重载配置并重启 Node.js 运行时桥接。
+   - `/phi_install`（管理员）：手动安装或修复 Node.js 运行依赖。
 
 #### Yunzai 安装
 
