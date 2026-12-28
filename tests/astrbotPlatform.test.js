@@ -254,3 +254,49 @@ test('AstrBot dispatcher handles prefixed commands, stripped wake commands, cont
         fs.rmSync(tmpDir, { recursive: true, force: true })
     }
 })
+
+test('AstrBot sendWithAt suppresses At segment on qq_official platform', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'phi-astr-qqofficial-'))
+    /** @type {any[]} */
+    const sent = []
+    const rpc = {
+        /** @param {string} method @param {any} params */
+        async request(method, params) {
+            if (method === 'host.reply') sent.push(params)
+            return { ok: true, messageIds: [] }
+        },
+        notify() {},
+    }
+    const adapter = createAstrBotAdapter(rpc, { dataDir: tmpDir, tempDir: path.join(tmpDir, 'temp') })
+    try {
+        const qqEvent = adapter.fromAstrBotEvent({
+            eventId: 'q1',
+            platform: 'qq_official',
+            userId: '2D87E8B9407E41FE235F1042C3079BA4',
+            groupId: 'G1',
+            isPrivate: false,
+            rawMsg: '/phi info',
+        })
+        await adapter.sendWithAt(qqEvent, 'hello')
+        assert.equal(sent.length, 1)
+        assert.deepEqual(sent[0].segments, [{ type: 'text', text: 'hello' }])
+
+        const obEvent = adapter.fromAstrBotEvent({
+            eventId: 'q2',
+            platform: 'aiocqhttp',
+            userId: '10001',
+            groupId: 'G1',
+            isPrivate: false,
+            rawMsg: '/phi info',
+        })
+        await adapter.sendWithAt(obEvent, 'hello')
+        assert.equal(sent.length, 2)
+        assert.deepEqual(sent[1].segments, [
+            { type: 'at', userId: '10001' },
+            { type: 'text', text: ' hello' },
+        ])
+        await adapter.close()
+    } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+})

@@ -93,6 +93,11 @@ function stringifyId(value) {
     return value === undefined || value === null ? '' : String(value)
 }
 
+/** @param {unknown} platformName */
+function isQQOfficialPlatform(platformName) {
+    return /^qq[-_ ]?official/i.test(String(platformName || '').trim())
+}
+
 /** @param {unknown} value */
 function asArray(value) {
     return Array.isArray(value) ? value : [value]
@@ -763,7 +768,7 @@ export function createAstrBotAdapter(rpc, options = {}) {
         },
 
         async sendWithAt(e, msg, quote = false, data = {}) {
-            if (e?.isGroup) {
+            if (e?.isGroup && !isQQOfficialPlatform(e?.platform)) {
                 const at = this.segment.at(e.user_id || e.userId || '')
                 if (typeof msg === 'string') return this.reply(e, [at, ` ${msg}`], { quote, ...data })
                 return this.reply(e, [at, ...asArray(msg)], { quote, ...data })

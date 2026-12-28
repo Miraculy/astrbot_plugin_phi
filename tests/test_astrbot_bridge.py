@@ -251,6 +251,23 @@ class TestAstrBotConfigAndCodec(unittest.TestCase):
             self.assertIsInstance(chain.chain[3], MockImage)
             self.assertEqual(temps, [str(img_path)])
 
+            # qq_official must NOT emit Comp.At (which becomes raw `<qqbot-at-user ... />`)
+            qq_chain, _ = build_message_chain(
+                [
+                    {"type": "at", "userId": "2D87E8B9407E41FE235F1042C3079BA4"},
+                    {"type": "text", "text": " 绑定成功"},
+                    {"type": "image", "path": str(img_path), "temp": False},
+                ],
+                platform="qq_official",
+                sender_id="2D87E8B9407E41FE235F1042C3079BA4",
+                comp_mod=MockCompMod,
+                message_chain_cls=MockMessageChain,
+            )
+            self.assertEqual(len(qq_chain.chain), 2)
+            self.assertIsInstance(qq_chain.chain[0], MockPlain)
+            self.assertEqual(qq_chain.chain[0].text, "绑定成功")
+            self.assertIsInstance(qq_chain.chain[1], MockImage)
+
     def test_session_origin_store(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             store = SessionOriginStore(Path(tmp) / "origins.json")

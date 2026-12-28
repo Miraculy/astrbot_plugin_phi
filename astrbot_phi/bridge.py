@@ -576,15 +576,25 @@ class PhiRuntimeBridge:
     async def _host_reply(self, params: dict[str, Any]) -> Any:
         segments = params.get("segments") or []
         quote_id = str(params.get("messageId") or "") if params.get("quote") else ""
+        event_id = str(params.get("eventId") or "")
+        event = self._active_events.get(event_id) if event_id else None
+        platform = str(params.get("platform") or "")
+        if not platform and event is not None and hasattr(event, "get_platform_name"):
+            platform = str(event.get_platform_name() or "")
+        sender_id = str(params.get("userId") or "")
+        sender_name = str(event.get_sender_name() or "") if event is not None and hasattr(event, "get_sender_name") else ""
         chain, temp_files = build_message_chain(
             segments,
             quote_message_id=quote_id,
+            platform=platform,
+            sender_id=sender_id,
+            sender_name=sender_name,
             comp_mod=self.comp_mod,
             message_chain_cls=self.message_chain_cls,
         )
         try:
             return await self._send_chain_for_event(
-                event_id=str(params.get("eventId") or ""),
+                event_id=event_id,
                 umo=str(params.get("unifiedMsgOrigin") or ""),
                 chain=chain,
             )
@@ -598,6 +608,8 @@ class PhiRuntimeBridge:
         segments = params.get("segments") or []
         chain, temp_files = build_message_chain(
             segments,
+            platform=platform,
+            sender_id=user_id,
             comp_mod=self.comp_mod,
             message_chain_cls=self.message_chain_cls,
         )
@@ -622,6 +634,7 @@ class PhiRuntimeBridge:
             return False
         chain, temp_files = build_message_chain(
             segments,
+            platform=str(target.get("platform") or ""),
             comp_mod=self.comp_mod,
             message_chain_cls=self.message_chain_cls,
         )

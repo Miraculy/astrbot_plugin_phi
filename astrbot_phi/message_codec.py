@@ -167,10 +167,18 @@ def _make_file_component(comp_mod: Any, file_path: str, filename: str) -> Any:
             return comp_mod.Plain(f"[文件: {filename}] ({file_path})")
 
 
+def _is_qq_official_platform(platform: str) -> bool:
+    normalized = (platform or "").strip().lower()
+    return normalized.startswith("qq_official") or normalized.startswith("qqofficial") or normalized == "qq-official"
+
+
 def build_message_chain(
     segments: list[dict[str, Any]],
     *,
     quote_message_id: str = "",
+    platform: str = "",
+    sender_id: str = "",
+    sender_name: str = "",
     comp_mod: Any = None,
     message_chain_cls: Any = None,
 ) -> tuple[Any, list[str]]:
@@ -185,6 +193,8 @@ def build_message_chain(
 
     chain: list[Any] = []
     temp_files: list[str] = []
+    skip_qq_official_at = _is_qq_official_platform(platform)
+    just_skipped_at = False
 
     if quote_message_id:
         reply_comp = _make_reply_component(comp_mod, quote_message_id)
@@ -197,6 +207,9 @@ def build_message_chain(
         seg_type = seg.get("type")
         if seg_type == "text":
             text = _safe_str(seg.get("text"))
+            if just_skipped_at and text.startswith(" "):
+                text = text[1:]
+            just_skipped_at = False
             if text:
                 if chain and isinstance(chain[-1], comp_mod.Plain) and hasattr(chain[-1], "text"):
                     chain[-1] = comp_mod.Plain(chain[-1].text + text)
@@ -204,9 +217,22 @@ def build_message_chain(
                     chain.append(comp_mod.Plain(text))
         elif seg_type == "at":
             uid = _safe_str(seg.get("userId"))
-            if uid:
-                chain.append(_make_at_component(comp_mod, uid))
+            if not uid:
+                continue
+            if skip_qq_official_at:
+                # AstrBot's qq_official adapter serializes Comp.At into literal
+                # `<qqbot-at-user id="..." />`, which QQ Official Group Bot does not
+                # parse in plain/media messages (msg_type 0/7). Suppress self-at
+                # completely and avoid emitting broken XML tags for other mentions.
+                just_skipped_at = True
+                if uid != sender_id and sender_name and uid == sender_name:
+                    chain.append(comp_mod.Plain(f"@{sender_name} "))
+                    just_skipped_at = False
+                continue
+            just_skipped_at = False
+            chain.append(_make_at_component(comp_mod, uid))
         elif seg_type == "image":
+            just_skipped_at = False
             img_path = _safe_str(seg.get("path"))
             img_url = _safe_str(seg.get("url"))
             img_b64 = _safe_str(seg.get("base64"))
@@ -220,6 +246,7 @@ def build_message_chain(
                 if hasattr(comp_mod.Image, "fromBase64"):
                     chain.append(comp_mod.Image.fromBase64(img_b64))
         elif seg_type == "file":
+            just_skipped_at = False
             file_path = _safe_str(seg.get("path"))
             filename = _safe_str(seg.get("filename")) or (os.path.basename(file_path) if file_path else "file")
             if file_path:
